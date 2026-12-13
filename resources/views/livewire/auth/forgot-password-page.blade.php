@@ -1,0 +1,20 @@
+{{-- resources/views/livewire/auth/forgot-password-page.blade.php --}}
+<div>
+    <h2 class="text-lg font-semibold mb-1">Reset Kata Sandi</h2>
+    <p class="text-xs text-slate-400 mb-6">Masukkan email terdaftar untuk menerima tautan pemulihan kata sandi.</p>
+
+    <form wire:submit="sendResetLink" class="space-y-4">
+        <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1.5">Email</label>
+            <input type="email" wire:model="email" required class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none">
+            @error('email') <p class="mt-1 text-xs text-rose-400">{{ $message }}</p> @enderror
+        </div>
+        <button type="submit" class="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500">
+            Kirim Tautan Reset
+        </button>
+    </form>
+
+    <p class="mt-5 text-center text-xs">
+        <a href="{{ route('login') }}" wire:navigate class="text-indigo-400 hover:underline">Kembali ke halaman masuk</a>
+    </p>
+</div>
