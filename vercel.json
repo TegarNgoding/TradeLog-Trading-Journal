@@ -9,11 +9,7 @@
   },
   "rewrites": [
     {
-      "source": "/build/(.*)",
-      "destination": "/build/$1"
-    },
-    {
-      "source": "/(.*)",
+      "source": "/((?!build/|favicon\\.ico|robots\\.txt).*)",
       "destination": "/api/index.php"
     }
   ]
