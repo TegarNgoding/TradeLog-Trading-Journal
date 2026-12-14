@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build && rm -f public/index.php",
   "outputDirectory": "public",
   "functions": {
     "api/index.php": {
@@ -8,10 +8,6 @@
     }
   },
   "rewrites": [
-    {
-      "source": "/index.php",
-      "destination": "/api/index.php"
-    },
     {
       "source": "/build/(.*)",
       "destination": "/build/$1"
