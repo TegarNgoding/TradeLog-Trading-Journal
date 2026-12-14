@@ -1,7 +1,4 @@
-﻿# AutoPush-Laravel-v2.ps1
-# Laravel/GitHub auto-push for Windows. Checks every 120 seconds.
-
-$ErrorActionPreference = "Continue"
+﻿$ErrorActionPreference = "Continue"
 $RepoPath = Split-Path -Parent $MyInvocation.MyCommand.Path
 $IntervalSeconds = 120
 
