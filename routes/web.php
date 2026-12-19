@@ -3,7 +3,6 @@
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\ReportPdfController;
 use App\Http\Controllers\ScreenshotController;
-use App\Livewire\Accounts\AccountsPage;
 use App\Livewire\Analytics\PsychologyAnalyticsPage;
 use App\Livewire\Auth\ForgotPasswordPage;
 use App\Livewire\Auth\LoginPage;
@@ -17,7 +16,6 @@ use App\Livewire\DailyJournal\DailyJournalPage;
 use App\Livewire\Dashboard\DashboardPage;
 use App\Livewire\ImportExport\ImportExportPage;
 use App\Livewire\Journal\JournalIndexPage;
-use App\Livewire\Journal\QuickFillPage;
 use App\Livewire\Journal\TradeDetailPage;
 use App\Livewire\Reports\ReportsPage;
 use App\Livewire\Risk\RiskRulesPage;
@@ -61,9 +59,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', DashboardPage::class)->name('dashboard');
     Route::get('/journal', JournalIndexPage::class)->name('journal.index');
     Route::get('/journal/{trade}', TradeDetailPage::class)->name('journal.show');
-    Route::get('/quick-fill', QuickFillPage::class)->name('journal.quick-fill');
     Route::get('/balance', BalanceTransactionsPage::class)->name('balance.index');
-    Route::get('/accounts', AccountsPage::class)->name('accounts.index');
 
     // M3: Impor & Ekspor
     Route::get('/import-export', ImportExportPage::class)->name('import-export.index');
