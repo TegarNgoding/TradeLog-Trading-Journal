@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\ImportController;
 use App\Http\Controllers\ReportPdfController;
 use App\Http\Controllers\ScreenshotController;
 use App\Livewire\Analytics\PsychologyAnalyticsPage;
@@ -61,14 +62,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/journal/{trade}', TradeDetailPage::class)->name('journal.show');
     Route::get('/balance', BalanceTransactionsPage::class)->name('balance.index');
 
-    // M3: Impor & Ekspor
+    // Impor & Ekspor Excel (Format Workbook MULAI..AKHIR)
     Route::get('/import-export', ImportExportPage::class)->name('import-export.index');
+    Route::post('/import-export/excel', [ImportController::class, 'importExcel'])->name('import.excel');
     Route::get('/export/template', [ExportController::class, 'downloadTemplate'])->name('export.template');
     Route::get('/export/trades/xlsx', [ExportController::class, 'exportExcel'])->name('export.excel');
     Route::get('/export/trades/csv', [ExportController::class, 'exportCsv'])->name('export.csv');
     Route::get('/export/backup/json', [ExportController::class, 'exportJsonBackup'])->name('export.json');
 
-    // M5: Rekap, Kalender PnL, Psikologi, Aturan Risiko & Jurnal Harian
+    // Rekap, Kalender PnL, Psikologi, Aturan Risiko & Jurnal Harian
     Route::get('/reports', ReportsPage::class)->name('reports.index');
     Route::get('/reports/pdf', [ReportPdfController::class, 'download'])->name('reports.pdf');
     Route::get('/calendar', PnlCalendarPage::class)->name('calendar.index');
@@ -76,7 +78,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/risk-rules', RiskRulesPage::class)->name('risk.index');
     Route::get('/daily-journal', DailyJournalPage::class)->name('daily-journal.index');
 
-    // M6: Aset Screenshot Privat & Pengaturan Profil
+    // Screenshot Privat & Pengaturan Profil
     Route::get('/screenshots/{screenshot}', [ScreenshotController::class, 'show'])->name('screenshots.show');
     Route::get('/settings/profile', ProfileSettingsPage::class)->name('settings.profile');
 });
