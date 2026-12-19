@@ -81,7 +81,7 @@
                     @empty
                         <tr>
                             <td colspan="6" class="px-4 py-8 text-center text-slate-500">
-                                Belum ada catatan psikologi pada trade. Lengkapi melalui menu Quick Fill.
+                                Belum ada catatan psikologi pada trade. Lengkapi catatan dari detail trade.
                             </td>
                         </tr>
                     @endforelse

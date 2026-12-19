@@ -53,14 +53,12 @@
         </x-ui.card>
 
         <x-ui.card>
-            <div class="text-xs text-slate-500 dark:text-slate-400">Skor Disiplin & Quick Fill</div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">Skor Disiplin</div>
             <div class="mt-2 flex items-baseline justify-between">
                 <span class="text-xl font-bold font-numeric text-emerald-400">{{ $kpi['discipline_score'] }}/100</span>
                 <span class="text-xs font-numeric text-amber-400">{{ $incompleteCount }} belum lengkap</span>
             </div>
-            <div class="mt-1 text-[11px] text-slate-400">
-                <a href="{{ route('journal.quick-fill') }}" wire:navigate class="text-indigo-400 hover:underline">Buka antrean Quick Fill →</a>
-            </div>
+            <div class="mt-1 text-[11px] text-slate-400">Lengkapi catatan dari detail trade.</div>
         </x-ui.card>
     </div>
 
@@ -203,7 +201,7 @@
                     @empty
                         <tr>
                             <td colspan="6" class="px-4 py-10 text-center text-slate-500">
-                                Belum ada trade tercatat. Tambahkan akun trading dan catat trade pertama Anda.
+                                Belum ada trade tercatat.
                             </td>
                         </tr>
                     @endforelse

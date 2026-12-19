@@ -34,13 +34,4 @@ return [
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
     ],
-    'metaapi' => [
-        'base_url' => env('METAAPI_BASE_URL', 'https://mt-client-api-v1.agiliumtrade.agiliumtrade.ai'),
-        'token' => env('METAAPI_DEFAULT_TOKEN'),
-    ],
-
-    'telegram' => [
-        'bot_token' => env('TELEGRAM_BOT_TOKEN'),
-    ],
-
 ];

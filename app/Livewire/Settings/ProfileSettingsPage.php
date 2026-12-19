@@ -18,23 +18,29 @@ use PragmaRX\Google2FALaravel\Facade as Google2FA;
 class ProfileSettingsPage extends Component
 {
     public string $name = '';
+
     public string $email = '';
+
     public string $timezone = 'Asia/Jakarta';
+
     public string $base_currency = 'USD';
+
     public string $theme = 'dark';
-    public bool $notify_email_new_trade = true;
-    public bool $notify_telegram_new_trade = false;
-    public string $telegram_chat_id = '';
 
     // Ubah password
     public string $current_password = '';
+
     public string $new_password = '';
+
     public string $new_password_confirmation = '';
 
     // 2FA TOTP
     public ?string $pendingSecret = null;
+
     public ?string $qrCodeSvg = null;
+
     public string $twoFactorCode = '';
+
     public array $recoveryCodes = [];
 
     // Hapus akun
@@ -48,9 +54,6 @@ class ProfileSettingsPage extends Component
         $this->timezone = $user->timezone;
         $this->base_currency = $user->base_currency;
         $this->theme = $user->theme;
-        $this->notify_email_new_trade = (bool) ($user->notify_email_new_trade ?? true);
-        $this->notify_telegram_new_trade = (bool) ($user->notify_telegram_new_trade ?? false);
-        $this->telegram_chat_id = (string) ($user->telegram_chat_id ?? '');
     }
 
     public function updateProfile(): void

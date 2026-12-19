@@ -22,27 +22,13 @@ class TradingAccount extends Model
         'server',
         'currency',
         'initial_balance',
-        'connection_method',
-        'credentials_encrypted',
-        'webhook_token',
-        'is_sync_enabled',
-        'sync_interval_minutes',
-        'last_synced_at',
         'status',
-    ];
-
-    protected $hidden = [
-        'credentials_encrypted',
-        'webhook_token',
     ];
 
     protected function casts(): array
     {
         return [
             'initial_balance' => 'decimal:5',
-            'credentials_encrypted' => 'encrypted:array',
-            'is_sync_enabled' => 'boolean',
-            'last_synced_at' => 'datetime',
         ];
     }
 
@@ -69,10 +55,5 @@ class TradingAccount extends Model
     public function dailyJournals(): HasMany
     {
         return $this->hasMany(DailyJournal::class, 'account_id');
-    }
-
-    public function syncLogs(): HasMany
-    {
-        return $this->hasMany(SyncLog::class, 'account_id');
     }
 }

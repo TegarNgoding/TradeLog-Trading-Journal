@@ -28,7 +28,6 @@ class DemoTradingSeeder extends Seeder
                 'timezone' => 'Asia/Jakarta',
                 'base_currency' => 'USD',
                 'theme' => 'dark',
-                'notify_email_new_trade' => true,
             ]
         );
 
@@ -41,11 +40,7 @@ class DemoTradingSeeder extends Seeder
                 'server' => 'Exness-MT5Real12',
                 'currency' => 'USD',
                 'initial_balance' => 2000.00,
-                'connection_method' => 'ea_webhook',
-                'webhook_token' => 'demo-webhook-token-tradelog-2026',
                 'status' => 'connected',
-                'is_sync_enabled' => true,
-                'last_synced_at' => now()->subMinutes(12),
             ]
         );
 
@@ -58,9 +53,7 @@ class DemoTradingSeeder extends Seeder
                 'server' => 'FTMO-Demo2',
                 'currency' => 'USD',
                 'initial_balance' => 10000.00,
-                'connection_method' => 'statement_import',
                 'status' => 'connected',
-                'is_sync_enabled' => true,
             ]
         );
 
@@ -127,12 +120,12 @@ class DemoTradingSeeder extends Seeder
                     'swap' => 0,
                     'pnl_net' => $gross + $comm,
                     'risk_amount' => 35.00,
-                    'source' => 'ea_webhook',
+                    'source' => 'manual',
                     'status' => 'closed',
                 ]
             );
 
-TradeNote::updateOrCreate(
+            TradeNote::updateOrCreate(
                 ['trade_id' => $trade->id],
                 [
                     'strategy_id' => $stratId,
@@ -165,12 +158,12 @@ TradeNote::updateOrCreate(
                     'swap' => 0,
                     'pnl_net' => $pnl,
                     'risk_amount' => 100.00,
-                    'source' => 'statement_import',
+                    'source' => 'manual',
                     'status' => 'closed',
                 ]
             );
 
-TradeNote::updateOrCreate(
+            TradeNote::updateOrCreate(
                 ['trade_id' => $t->id],
                 [
                     'strategy_id' => $sBreakout->id,

@@ -24,9 +24,6 @@ class User extends Authenticatable implements MustVerifyEmail
         'two_factor_recovery_codes',
         'two_factor_confirmed_at',
         'notification_settings',
-        'notify_email_new_trade',
-        'notify_telegram_new_trade',
-        'telegram_chat_id',
     ];
 
     protected $hidden = [
@@ -45,8 +42,6 @@ class User extends Authenticatable implements MustVerifyEmail
             'two_factor_recovery_codes' => 'encrypted:array',
             'two_factor_confirmed_at' => 'datetime',
             'notification_settings' => 'array',
-            'notify_email_new_trade' => 'boolean',
-            'notify_telegram_new_trade' => 'boolean',
         ];
     }
 

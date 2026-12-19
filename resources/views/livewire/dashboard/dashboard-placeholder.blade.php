@@ -1,23 +1,5 @@
 {{-- resources/views/livewire/dashboard/dashboard-placeholder.blade.php --}}
 <div class="space-y-6">
-    @if ($incompleteTradesCount > 0)
-        <x-ui.card class="border-amber-500/40 bg-amber-500/5">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                    <h2 class="text-sm font-bold text-amber-400">
-                        {{ $incompleteTradesCount }} Trade Belum Dilengkapi
-                    </h2>
-                    <p class="text-xs text-slate-400 mt-0.5">
-                        Lengkapi kondisi psikologis, alasan entry, dan refleksi dalam hitungan detik menggunakan Quick Fill.
-                    </p>
-                </div>
-                <a href="{{ route('journal.quick-fill') }}" wire:navigate class="self-start sm:self-auto rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-amber-400">
-                    Mulai Quick Fill →
-                </a>
-            </div>
-        </x-ui.card>
-    @endif
-
     {{-- Kartu Ringkas Metrik Utama --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <x-ui.card>
@@ -40,9 +22,7 @@
         <x-ui.card>
             <div class="text-xs text-slate-500 dark:text-slate-400">Perlu Dilengkapi</div>
             <div class="mt-2 text-xl font-bold font-numeric text-amber-500">{{ $incompleteTradesCount }} Trade</div>
-            <div class="mt-1 text-[11px] text-slate-400">
-                <a href="{{ route('journal.quick-fill') }}" wire:navigate class="text-indigo-400 hover:underline">Buka antrean Quick Fill</a>
-            </div>
+            <div class="mt-1 text-[11px] text-slate-400">Lengkapi catatan dari detail trade.</div>
         </x-ui.card>
     </div>
 
@@ -95,7 +75,7 @@
                     @empty
                         <tr>
                             <td colspan="6" class="px-4 py-10 text-center text-slate-500">
-                                Belum ada trade tercatat. Tambahkan akun trading dan catat trade pertama Anda.
+                                Belum ada trade tercatat.
                             </td>
                         </tr>
                     @endforelse

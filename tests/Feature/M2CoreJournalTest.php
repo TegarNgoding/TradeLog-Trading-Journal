@@ -2,10 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Livewire\Accounts\AccountsPage;
 use App\Livewire\Balance\BalanceTransactionsPage;
 use App\Livewire\Journal\JournalIndexPage;
-use App\Livewire\Journal\QuickFillPage;
 use App\Livewire\Journal\TradeDetailPage;
 use App\Models\Trade;
 use App\Models\TradingAccount;
@@ -18,36 +16,21 @@ class M2CoreJournalTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_user_can_create_trading_account_with_encrypted_credentials(): void
+    public function test_removed_account_and_quick_fill_pages_are_not_available_or_linked(): void
     {
         $user = User::factory()->create(['email_verified_at' => now()]);
 
-        Livewire::actingAs($user)
-            ->test(AccountsPage::class)
-            ->call('openCreateModal')
-            ->set('name', 'Akun Utama')
-            ->set('broker', 'Exness')
-            ->set('platform', 'MT5')
-            ->set('login', '12345678')
-            ->set('server', 'Exness-MT5Real')
-            ->set('currency', 'USD')
-            ->set('initial_balance', '2000')
-            ->set('connection_method', 'metaapi')
-            ->set('investor_password', 'RahasiaInvestor99')
-            ->call('saveAccount');
-
-        $account = TradingAccount::where('user_id', $user->id)->firstOrFail();
-        $this->assertEquals('RahasiaInvestor99', $account->credentials_encrypted['investor_password']);
-
-        // Pastikan investor password tidak pernah tampil di UI
         $this->actingAs($user)
-            ->get(route('accounts.index'))
+            ->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Akun Utama')
-            ->assertDontSee('RahasiaInvestor99');
+            ->assertDontSee('Quick Fill')
+            ->assertDontSee('Akun &amp; Sinkronisasi');
+
+        $this->get('/quick-fill')->assertNotFound();
+        $this->get('/accounts')->assertNotFound();
     }
 
-    public function test_manual_trade_deposit_and_quick_fill_flow(): void
+    public function test_user_can_record_a_manual_trade_and_balance_transaction(): void
     {
         $user = User::factory()->create(['email_verified_at' => now()]);
         $account = TradingAccount::create([
@@ -89,18 +72,7 @@ class M2CoreJournalTest extends TestCase
         $this->assertEquals('1600.00000', $trade->balance_after);
         $this->assertFalse($trade->note->is_complete);
 
-        // 3. Lengkapi via Quick Fill
-        Livewire::actingAs($user)
-            ->test(QuickFillPage::class)
-            ->set('psychology', 'calm')
-            ->set('psychology_score', 5)
-            ->set('entry_reason', 'Breakout struktur H1')
-            ->set('reflection', 'Sesuai trading plan')
-            ->call('saveAndNext');
-
-        $this->assertTrue($trade->note->fresh()->is_complete);
-
-        // 4. Controlled Override mencatat audit log
+        // Controlled Override mencatat audit log
         Livewire::actingAs($user)
             ->test(TradeDetailPage::class, ['trade' => $trade])
             ->call('openOverrideModal')

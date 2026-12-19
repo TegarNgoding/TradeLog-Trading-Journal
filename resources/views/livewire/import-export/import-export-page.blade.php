@@ -51,7 +51,7 @@
         @if ($step === 1)
             <form wire:submit="analyzeUploadedFile" class="mt-5 space-y-4 max-w-2xl">
                 @if ($accounts->isEmpty())
-                    <p class="text-xs text-amber-400">Anda belum memiliki akun trading. Buat akun terlebih dahulu di menu Akun & Sinkronisasi.</p>
+                    <p class="text-xs text-amber-400">Belum ada akun trading untuk mengimpor riwayat.</p>
                 @else
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>

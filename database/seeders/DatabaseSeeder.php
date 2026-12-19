@@ -66,9 +66,7 @@ class DatabaseSeeder extends Seeder
                 'server' => 'Exness-MT5Real7',
                 'currency' => 'USD',
                 'initial_balance' => 1000.00000,
-                'connection_method' => 'metaapi',
                 'status' => 'connected',
-                'last_synced_at' => now(),
             ]
         );
 

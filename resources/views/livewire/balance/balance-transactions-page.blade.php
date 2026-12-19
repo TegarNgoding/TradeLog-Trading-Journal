@@ -29,7 +29,7 @@
             </p>
 
             @if ($accounts->isEmpty())
-                <p class="text-xs text-amber-400">Silakan buat akun trading terlebih dahulu di menu Akun & Sinkronisasi.</p>
+                <p class="text-xs text-amber-400">Belum ada akun trading untuk mencatat transaksi saldo.</p>
             @else
                 <form wire:submit="saveTransaction" class="space-y-3.5">
                     <div>

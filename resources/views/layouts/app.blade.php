@@ -22,13 +22,11 @@
         $navItems = [
             ['label' => 'Dashboard', 'route' => 'dashboard', 'pattern' => 'dashboard', 'milestone' => null],
             ['label' => 'Jurnal Trade', 'route' => 'journal.index', 'pattern' => 'journal.index', 'milestone' => null],
-            ['label' => 'Quick Fill', 'route' => 'journal.quick-fill', 'pattern' => 'journal.quick-fill', 'milestone' => null],
             ['label' => 'Rekap & Laporan', 'route' => null, 'pattern' => '', 'milestone' => 'null'],
             ['label' => 'Kalender PnL', 'route' => null, 'pattern' => '', 'milestone' => 'null'],
             ['label' => 'Analitik Psikologi', 'route' => null, 'pattern' => '', 'milestone' => 'null'],
             ['label' => 'Saldo (Deposit/WD)', 'route' => 'balance.index', 'pattern' => 'balance.*', 'milestone' => null],
             ['label' => 'Impor / Ekspor', 'route' => 'import-export.index', 'pattern' => 'import-export.*', 'milestone' => null],
-            ['label' => 'Akun & Sinkronisasi', 'route' => 'accounts.index', 'pattern' => 'accounts.*', 'milestone' => null],
             ['label' => 'Aturan Risiko', 'route' => null, 'pattern' => '', 'milestone' => 'null'],
             ['label' => 'Jurnal Harian', 'route' => null, 'pattern' => '', 'milestone' => 'null'],
             ['label' => 'Pengaturan', 'route' => 'settings.profile', 'pattern' => 'settings.*', 'milestone' => null],
@@ -116,14 +114,8 @@
         <a href="{{ route('journal.index') }}" wire:navigate class="flex flex-col items-center gap-0.5 text-[11px] font-medium {{ request()->routeIs('journal.index') || request()->routeIs('journal.show') ? 'text-indigo-500' : 'text-slate-500 dark:text-slate-400' }}">
             <span>Jurnal</span>
         </a>
-        <a href="{{ route('journal.quick-fill') }}" wire:navigate class="flex flex-col items-center gap-0.5 text-[11px] font-medium {{ request()->routeIs('journal.quick-fill') ? 'text-indigo-500' : 'text-slate-500 dark:text-slate-400' }}">
-            <span>Quick Fill</span>
-        </a>
         <a href="{{ route('balance.index') }}" wire:navigate class="flex flex-col items-center gap-0.5 text-[11px] font-medium {{ request()->routeIs('balance.*') ? 'text-indigo-500' : 'text-slate-500 dark:text-slate-400' }}">
             <span>Saldo</span>
-        </a>
-        <a href="{{ route('accounts.index') }}" wire:navigate class="flex flex-col items-center gap-0.5 text-[11px] font-medium {{ request()->routeIs('accounts.*') ? 'text-indigo-500' : 'text-slate-500 dark:text-slate-400' }}">
-            <span>Akun</span>
         </a>
     </nav>
 </body>

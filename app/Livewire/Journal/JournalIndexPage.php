@@ -23,36 +23,64 @@ class JournalIndexPage extends Component
 
     // Filter & Pencarian Tabel (FR-3.1)
     public string $search = '';
+
     public string $filterSymbol = '';
+
     public string $filterDirection = '';
+
     public string $filterResult = '';
+
     public string $filterCompleteness = '';
+
     public string $filterTag = '';
+
     public string $dateFrom = '';
+
     public string $dateTo = '';
+
     public string $sortField = 'close_time';
+
     public string $sortDirection = 'desc';
 
     // Modal Tambah Trade Manual (FR-3.7)
     public bool $showManualModal = false;
+
     public ?int $manual_account_id = null;
+
     public string $manual_status = 'closed';
+
     public string $manual_symbol = 'XAUUSD';
+
     public string $manual_direction = 'buy';
+
     public string $manual_open_time = '';
+
     public string $manual_close_time = '';
+
     public string $manual_entry_price = '';
+
     public string $manual_exit_price = '';
+
     public string $manual_tp = '';
+
     public string $manual_sl = '';
+
     public string $manual_lot = '0.10';
+
     public string $manual_gross_profit = '0';
+
     public string $manual_commission = '0';
+
     public string $manual_swap = '0';
+
     public string $manual_psychology = '';
+
     public ?int $manual_psychology_score = null;
+
     public ?int $manual_strategy_id = null;
+
     public string $manual_entry_reason = '';
+
     public string $manual_reflection = '';
 
     #[On('account-changed')]
@@ -273,19 +301,10 @@ class JournalIndexPage extends Component
             ->orderBy('normalized_symbol')
             ->pluck('normalized_symbol');
 
-        $incompleteCount = Trade::whereIn('account_id', $scopedIds)
-            ->where('status', 'closed')
-            ->where(function ($q) {
-                $q->whereDoesntHave('note')
-                    ->orWhereHas('note', fn ($nq) => $nq->where('is_complete', false));
-            })
-            ->count();
-
         return view('livewire.journal.journal-index-page', [
             'trades' => $trades,
             'openTrades' => $openTrades,
             'availableSymbols' => $availableSymbols,
-            'incompleteCount' => $incompleteCount,
             'accounts' => $user->tradingAccounts()->orderBy('name')->get(),
             'strategies' => $user->strategies()->orderBy('name')->get(),
             'tags' => $user->tags()->orderBy('name')->get(),

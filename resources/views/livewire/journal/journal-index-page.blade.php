@@ -8,11 +8,6 @@
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            @if ($incompleteCount > 0)
-                <a href="{{ route('journal.quick-fill') }}" wire:navigate class="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2 text-xs font-semibold text-amber-400 hover:bg-amber-500/20">
-                    <span>Quick Fill ({{ $incompleteCount }})</span>
-                </a>
-            @endif
             <button type="button" wire:click="openManualTradeModal" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition">
                 + Tambah Trade Manual
             </button>
@@ -199,7 +194,7 @@
                     @empty
                         <tr>
                             <td colspan="11" class="px-4 py-12 text-center text-slate-500">
-                                Belum ada data trade yang sesuai filter. Klik <strong>+ Tambah Trade Manual</strong> atau hubungkan akun MetaTrader Anda.
+                                Belum ada trade yang sesuai filter. Impor riwayat atau catat trade secara manual.
                             </td>
                         </tr>
                     @endforelse
@@ -227,7 +222,7 @@
                 </div>
 
                 @if ($accounts->isEmpty())
-                    <p class="text-xs text-amber-400">Anda belum memiliki akun trading. Buat akun terlebih dahulu di menu Akun & Sinkronisasi.</p>
+                    <p class="text-xs text-amber-400">Belum ada akun trading untuk mencatat trade.</p>
                 @else
                     <form wire:submit="saveManualTrade" class="space-y-4">
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">

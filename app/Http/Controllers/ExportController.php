@@ -20,7 +20,7 @@ class ExportController extends Controller
     public function downloadTemplate(): BinaryFileResponse
     {
         return Excel::download(
-            new TradeTemplateExport(),
+            new TradeTemplateExport,
             'TradeLog_Template_Impor.xlsx',
             ExcelFormat::XLSX
         );
@@ -71,7 +71,7 @@ class ExportController extends Controller
             'tags' => $user->tags()->get(['id', 'name', 'type', 'color']),
             'trading_accounts' => $user->tradingAccounts()->get([
                 'id', 'name', 'broker', 'platform', 'login', 'server',
-                'currency', 'initial_balance', 'connection_method', 'status',
+                'currency', 'initial_balance', 'status',
             ]),
             'balance_transactions' => BalanceTransaction::whereIn('account_id', $accountIds)->get(),
             'risk_rules' => RiskRule::whereIn('account_id', $accountIds)->get(),
