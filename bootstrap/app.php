@@ -20,5 +20,12 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->report(function (\Throwable $e): void {
+            $prev = $e->getPrevious();
+            $detail = $prev
+                ? ' | PREV: '.get_class($prev).': '.$prev->getMessage().' @ '.$prev->getFile().':'.$prev->getLine()
+                : '';
+
+            error_log('SHORT_ERR: '.get_class($e).' | '.$e->getMessage().' @ '.$e->getFile().':'.$e->getLine().$detail);
+        });
     })->create();
