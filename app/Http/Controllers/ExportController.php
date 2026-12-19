@@ -14,29 +14,29 @@ use Illuminate\Support\Facades\Auth;
 use Maatwebsite\Excel\Excel as ExcelFormat;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use App\Services\ExcelJournalExportService;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ExportController extends Controller
 {
-    public function downloadTemplate(): BinaryFileResponse
+    public function downloadTemplate(Request $request, ExcelJournalExportService $exporter): StreamedResponse
     {
-        return Excel::download(
-            new TradeTemplateExport,
-            'TradeLog_Template_Impor.xlsx',
-            ExcelFormat::XLSX
-        );
+        $account = $request->user()->ensureDefaultAccount();
+
+        return $exporter->download($account, null, true);
     }
 
-    public function exportExcel(): BinaryFileResponse
+    public function exportExcel(Request $request, ExcelJournalExportService $exporter): StreamedResponse
     {
-        $user = Auth::user();
-        $trades = $this->scopedTrades();
-        $filename = 'TradeLog_Jurnal_'.now($user->timezone)->format('Y-m-d').'.xlsx';
+        $account = $request->user()->ensureDefaultAccount();
+        $month = $request->query('month'); // format YYYY-MM, kosong = semua periode
 
-        return Excel::download(
-            new TradesJournalExport($trades, $user),
-            $filename,
-            ExcelFormat::XLSX
-        );
+        if ($month && ! preg_match('/^\d{4}-\d{2}$/', $month)) {
+            $month = null;
+        }
+
+        return $exporter->download($account, $month, false);
     }
 
     public function exportCsv(): BinaryFileResponse
