@@ -19,7 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
             SecurityHeadersMiddleware::class,
         ]);
     })
-    ->withExceptions(function (Exceptions $exceptions): void {
+->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->report(function (\Throwable $e): void {
             $prev = $e->getPrevious();
             $detail = $prev
