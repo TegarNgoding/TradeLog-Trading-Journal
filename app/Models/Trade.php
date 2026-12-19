@@ -5,41 +5,13 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Trade extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'account_id',
-        'trade_no',
-        'external_position_id',
-        'symbol',
-        'normalized_symbol',
-        'direction',
-        'open_time',
-        'close_time',
-        'entry_price',
-        'exit_price',
-        'tp',
-        'sl',
-        'initial_sl',
-        'lot',
-        'risk_amount',
-        'risk_percent',
-        'commission',
-        'swap',
-        'pnl_net',
-        'result',
-        'r_multiple',
-        'balance_after',
-        'source',
-        'status',
-        'raw_broker_data',
-    ];
+    protected $guarded = [];
 
     protected function casts(): array
     {
@@ -47,39 +19,50 @@ class Trade extends Model
             'open_time' => 'datetime',
             'close_time' => 'datetime',
             'entry_price' => 'decimal:5',
+            'tp_price' => 'decimal:5',
+            'sl_price' => 'decimal:5',
             'exit_price' => 'decimal:5',
-            'tp' => 'decimal:5',
-            'sl' => 'decimal:5',
-            'initial_sl' => 'decimal:5',
-            'lot' => 'decimal:5',
-            'risk_amount' => 'decimal:5',
-            'risk_percent' => 'decimal:5',
-            'commission' => 'decimal:5',
-            'swap' => 'decimal:5',
-            'pnl_net' => 'decimal:5',
-            'r_multiple' => 'decimal:5',
-            'balance_after' => 'decimal:5',
-            'raw_broker_data' => 'array',
+            'lot' => 'decimal:2',
+            'risk_amount' => 'decimal:2',
+            'rr_ratio' => 'decimal:2',
+            'commission' => 'decimal:2',
+            'swap' => 'decimal:2',
+            'pnl_net' => 'decimal:2',
         ];
     }
 
     public function account(): BelongsTo
     {
-        return $this->belongsTo(TradingAccount::class, 'account_id');
+        return $this->belongsTo(Account::class);
     }
 
-    public function note(): HasOne
+    public function screenshots(): HasMany
     {
-        return $this->hasOne(TradeNote::class);
+        return $this->hasMany(TradeScreenshot::class);
     }
 
-    public function tags(): BelongsToMany
+    public function getResultLabelAttribute(): string
     {
-        return $this->belongsToMany(Tag::class, 'trade_tag');
+        $pnl = round((float) $this->pnl_net, 2);
+
+        return match (true) {
+            $pnl > 0 => 'Profit',
+            $pnl < 0 => 'Loss',
+            default => 'BEP',
+        };
     }
 
-    public function attachments(): HasMany
+    public static function calculateRr(?float $entry, ?float $tp, ?float $sl): ?float
     {
-        return $this->hasMany(TradeAttachment::class);
+        if ($entry === null || $tp === null || $sl === null) {
+            return null;
+        }
+
+        $risk = abs($entry - $sl);
+        if ($risk <= 0.0) {
+            return null;
+        }
+
+        return round(abs($tp - $entry) / $risk, 2);
     }
 }
