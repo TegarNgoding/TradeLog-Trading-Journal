@@ -103,4 +103,20 @@ class User extends Authenticatable implements MustVerifyEmail
             default => "{$prefix}\${$formatted}",
         };
     }
+
+    public function ensureDefaultAccount(): Account
+    {
+        $account = $this->accounts()->oldest('id')->first();
+
+        if ($account) {
+            return $account;
+        }
+
+        return $this->accounts()->create([
+            'name' => 'Jurnal Utama',
+            'currency' => 'USD',
+            'initial_balance' => 0,
+            'current_balance' => 0,
+        ]);
+    }
 }
