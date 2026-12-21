@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\BalanceCalculator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -57,7 +58,7 @@ class TradingAccount extends Model
         return $this->hasMany(DailyJournal::class, 'account_id');
     }
 
-public function recalculateBalance(): void
+    public function recalculateBalance(): void
     {
         app(BalanceCalculator::class)->recalculateAccount($this);
     }
