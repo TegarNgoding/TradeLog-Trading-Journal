@@ -56,4 +56,14 @@ class TradingAccount extends Model
     {
         return $this->hasMany(DailyJournal::class, 'account_id');
     }
+
+public function recalculateBalance(): void
+    {
+        app(BalanceCalculator::class)->recalculateAccount($this);
+    }
+
+    public function getCurrentBalanceAttribute(): float
+    {
+        return round((float) app(BalanceCalculator::class)->currentBalance($this), 2);
+    }
 }

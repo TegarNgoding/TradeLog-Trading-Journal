@@ -114,9 +114,11 @@ class User extends Authenticatable implements MustVerifyEmail
 
         return $this->tradingAccounts()->create([
             'name' => 'Jurnal Utama',
-            'currency' => 'USD',
+            'broker' => 'Manual',
+            'platform' => 'Manual',
+            'currency' => $this->base_currency ?: 'USD',
             'initial_balance' => 0,
-            'current_balance' => 0,
+            'status' => 'disconnected',
         ]);
     }
 }
