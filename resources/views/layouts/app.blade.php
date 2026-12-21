@@ -22,13 +22,13 @@
         $navItems = [
             ['label' => 'Dashboard', 'route' => 'dashboard', 'pattern' => 'dashboard', 'milestone' => null],
             ['label' => 'Jurnal Trade', 'route' => 'journal.index', 'pattern' => 'journal.index', 'milestone' => null],
-            ['label' => 'Rekap & Laporan', 'route' => null, 'pattern' => '', 'milestone' => 'null'],
-            ['label' => 'Kalender PnL', 'route' => null, 'pattern' => '', 'milestone' => 'null'],
-            ['label' => 'Analitik Psikologi', 'route' => null, 'pattern' => '', 'milestone' => 'null'],
+            ['label' => 'Rekap & Laporan', 'route' => 'reports.index', 'pattern' => 'reports.*', 'milestone' => null],
+            ['label' => 'Kalender PnL', 'route' => 'calendar.index', 'pattern' => 'calendar.*', 'milestone' => null],
+            ['label' => 'Analitik Psikologi', 'route' => 'analytics.psychology', 'pattern' => 'analytics.*', 'milestone' => null],
             ['label' => 'Saldo (Deposit/WD)', 'route' => 'balance.index', 'pattern' => 'balance.*', 'milestone' => null],
             ['label' => 'Impor / Ekspor', 'route' => 'import-export.index', 'pattern' => 'import-export.*', 'milestone' => null],
-            ['label' => 'Aturan Risiko', 'route' => null, 'pattern' => '', 'milestone' => 'null'],
-            ['label' => 'Jurnal Harian', 'route' => null, 'pattern' => '', 'milestone' => 'null'],
+            ['label' => 'Aturan Risiko', 'route' => 'risk.index', 'pattern' => 'risk.*', 'milestone' => null],
+            ['label' => 'Jurnal Harian', 'route' => 'daily-journal.index', 'pattern' => 'daily-journal.*', 'milestone' => null],
             ['label' => 'Pengaturan', 'route' => 'settings.profile', 'pattern' => 'settings.*', 'milestone' => null],
         ];
     @endphp
