@@ -6,9 +6,9 @@ use App\Models\BalanceTransaction;
 use App\Models\RiskRule;
 use App\Models\Trade;
 use App\Models\TradeNote;
-use App\Models\TradingAccount;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class MetricsService
 {
@@ -264,7 +264,7 @@ class MetricsService
      * Hitung Skor Disiplin Trader (0 - 100):
      * - 40% Kelengkapan Jurnal (entry_reason, psychology, reflection)
      * - 40% Kepatuhan Aturan Risiko (risiko per trade & batas transaksi harian)
-     * - 20% Stabilitas Emosi (rasio trade dengan emosi positif vs impulsif)
+     * - 20% Stabilitas Emosi (rasio trade dengan emosi terkontrol vs impulsif)
      */
     public function calculateDisciplineScore(Collection $trades, float $startingCapital = 0.0, ?RiskRule $rule = null): array
     {
@@ -278,8 +278,8 @@ class MetricsService
             ];
         }
 
-        // 1. Kelengkapan catatan jurnal (40 poin)
-        $completeCount = $trades->filter(fn (Trade $t) => (bool) ($t->note?->is_complete))->count();
+        // 1. Kelengkapan catatan jurnal (40 poin) — dukung TradeNote maupun kolom manual di tabel trades
+        $completeCount = $trades->filter(fn (Trade $t) => $this->hasCompleteJournal($t))->count();
         $journalPct = ($completeCount / $total) * 100;
 
         // 2. Kepatuhan aturan risiko (40 poin)
@@ -309,11 +309,13 @@ class MetricsService
 
         $riskCompliancePct = max(0.0, (($total - min($total, $violations)) / $total) * 100);
 
-        // 3. Stabilitas emosi (20 poin)
-        $impulsiveStates = ['fomo', 'revenge', 'greed'];
-        $impulsiveCount = $trades->filter(
-            fn (Trade $t) => in_array($t->note?->psychology, $impulsiveStates, true)
-        )->count();
+        // 3. Stabilitas emosi (20 poin) — mencakup tag impulsif Inggris & Indonesia
+        $impulsiveStates = ['fomo', 'revenge', 'greed', 'terburu_buru', 'maksa'];
+        $impulsiveCount = $trades->filter(function (Trade $t) use ($impulsiveStates) {
+            $resolved = $this->resolvePsychology($t);
+
+            return $resolved !== null && in_array($resolved['key'], $impulsiveStates, true);
+        })->count();
         $emotionalControlPct = (($total - $impulsiveCount) / $total) * 100;
 
         $score = (int) round(($journalPct * 0.40) + ($riskCompliancePct * 0.40) + ($emotionalControlPct * 0.20));
@@ -420,16 +422,31 @@ class MetricsService
     {
         $sorted = $trades->sortBy(fn (Trade $t) => ($t->open_time ?? $t->close_time)?->timestamp ?? 0)->values();
 
-        $byEmotion = [];
-        foreach (TradeNote::PSYCHOLOGIES as $key => $label) {
-            $group = $sorted->filter(fn (Trade $t) => $t->note?->psychology === $key);
-            if ($group->isEmpty()) {
+        $grouped = [];
+        foreach ($sorted as $trade) {
+            $resolved = $this->resolvePsychology($trade);
+            if (! $resolved) {
                 continue;
             }
-            $summary = $this->summarizeTrades($group);
+
+            $key = $resolved['key'];
+            if (! isset($grouped[$key])) {
+                $grouped[$key] = [
+                    'key' => $key,
+                    'label' => $resolved['label'],
+                    'trades' => collect(),
+                ];
+            }
+
+            $grouped[$key]['trades']->push($trade);
+        }
+
+        $byEmotion = [];
+        foreach ($grouped as $bucket) {
+            $summary = $this->summarizeTrades($bucket['trades']);
             $byEmotion[] = array_merge([
-                'key' => $key,
-                'label' => $label,
+                'key' => $bucket['key'],
+                'label' => $bucket['label'],
             ], $summary);
         }
 
@@ -466,5 +483,48 @@ class MetricsService
         }
 
         return round((($current - $previous) / abs($previous)) * 100, 1);
+    }
+
+    private function hasCompleteJournal(Trade $trade): bool
+    {
+        if ($trade->note?->is_complete) {
+            return true;
+        }
+
+        return filled($trade->psychology_tag)
+            && filled($trade->entry_reason)
+            && filled($trade->reflection_notes);
+    }
+
+    /**
+     * @return array{key:string, label:string}|null
+     */
+    private function resolvePsychology(Trade $trade): ?array
+    {
+        $raw = filled($trade->note?->psychology)
+            ? trim((string) $trade->note->psychology)
+            : trim((string) ($trade->psychology_tag ?? ''));
+
+        if ($raw === '') {
+            return null;
+        }
+
+        $clean = preg_replace('/\s+/', ' ', $raw) ?: $raw;
+        $normalized = mb_strtolower($clean);
+
+        return match ($normalized) {
+            'calm', 'tenang', 'tenang & objektif' => ['key' => 'calm', 'label' => TradeNote::PSYCHOLOGIES['calm']],
+            'confident', 'percaya diri' => ['key' => 'confident', 'label' => TradeNote::PSYCHOLOGIES['confident']],
+            'fomo', 'takut ketinggalan' => ['key' => 'fomo', 'label' => TradeNote::PSYCHOLOGIES['fomo']],
+            'fear', 'takut', 'cemas', 'takut / cemas' => ['key' => 'fear', 'label' => TradeNote::PSYCHOLOGIES['fear']],
+            'greed', 'serakah', 'maruk' => ['key' => 'greed', 'label' => TradeNote::PSYCHOLOGIES['greed']],
+            'revenge', 'balas dendam', 'revenge trading' => ['key' => 'revenge', 'label' => TradeNote::PSYCHOLOGIES['revenge']],
+            'bored', 'bosan', 'bosan / asal entry' => ['key' => 'bored', 'label' => TradeNote::PSYCHOLOGIES['bored']],
+            'hesitant', 'ragu-ragu', 'ragu ragu' => ['key' => 'hesitant', 'label' => TradeNote::PSYCHOLOGIES['hesitant']],
+            default => [
+                'key' => Str::slug($normalized, '_') ?: 'lainnya',
+                'label' => TradeNote::PSYCHOLOGIES[$normalized] ?? $clean,
+            ],
+        };
     }
 }

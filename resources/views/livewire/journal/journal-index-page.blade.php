@@ -222,7 +222,7 @@
             <tbody class="divide-y divide-slate-800/70">
                 @forelse ($rows as $i => $row)
                     <tr class="hover:bg-slate-800/40">
-                        <td class="px-3 py-2.5">{{ $i + 1 }}</td>
+                        <td class="px-3 py-2.5">{{ $rows->count() - $i }}</td>
                         <td class="whitespace-nowrap px-3 py-2.5">{{ $row->open_time->format('Y-m-d') }}</td>
                         <td class="px-3 py-2.5 font-semibold text-white">{{ $row->symbol }}</td>
                         <td class="px-3 py-2.5 uppercase {{ strtolower($row->direction) === 'buy' ? 'text-emerald-400' : 'text-rose-400' }}">
