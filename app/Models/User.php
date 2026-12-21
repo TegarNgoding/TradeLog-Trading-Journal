@@ -104,15 +104,15 @@ class User extends Authenticatable implements MustVerifyEmail
         };
     }
 
-    public function ensureDefaultAccount(): Account
+    public function ensureDefaultAccount(): TradingAccount
     {
-        $account = $this->accounts()->oldest('id')->first();
+        $account = $this->tradingAccounts()->oldest('id')->first();
 
         if ($account) {
             return $account;
         }
 
-        return $this->accounts()->create([
+        return $this->tradingAccounts()->create([
             'name' => 'Jurnal Utama',
             'currency' => 'USD',
             'initial_balance' => 0,
