@@ -231,9 +231,9 @@ class JournalIndexPage extends Component
             'avg_loss' => $losses->count() > 0 ? round($sumLoss / $losses->count(), 2) : 0.00,
         ];
 
-        return view('livewire.journal.journal-index-page', [
+return view('livewire.journal.journal-index-page', [
             'account' => $account,
-            'rows' => $rows,
+            'rows' => $rows->reverse()->values(),
             'availableMonths' => $availableMonths,
             'summary' => $summary,
         ]);
