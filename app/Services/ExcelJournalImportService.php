@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Account;
 use App\Models\Trade;
+use App\Models\TradingAccount;
 use Carbon\Carbon;
 use DateTimeInterface;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -16,7 +16,7 @@ class ExcelJournalImportService
     /**
      * @return array{imported:int, skipped:int, sheets:array<int,string>, initial_balance:?float}
      */
-    public function import(string $filePath, Account $account, bool $importInitialBalance = false, bool $skipDuplicates = true): array
+    public function import(string $filePath, TradingAccount $account, bool $importInitialBalance = false, bool $skipDuplicates = true): array
     {
         $spreadsheet = IOFactory::load($filePath);
         $sheetNames = $spreadsheet->getSheetNames();
@@ -64,17 +64,18 @@ class ExcelJournalImportService
 
                 $direction = in_array($rawDirection, ['sell', 's'], true) ? 'sell' : 'buy';
                 $entry = $this->numericCellValue($sheet, "E{$row}");
-                $tp = $this->numericCellValue($sheet, "F{$row}");
-                $sl = $this->numericCellValue($sheet, "G{$row}");
+                $rawTp = $this->numericCellValue($sheet, "F{$row}");
+                $rawSl = $this->numericCellValue($sheet, "G{$row}");
+                $tp = ($rawTp !== null && $rawTp > 0) ? $rawTp : null;
+                $sl = ($rawSl !== null && $rawSl > 0) ? $rawSl : null;
                 $exit = $this->numericCellValue($sheet, "H{$row}");
                 $lot = $this->numericCellValue($sheet, "I{$row}") ?? 0.01;
                 $riskAmount = $this->numericCellValue($sheet, "J{$row}");
                 $pnl = round($rawPnl ?? 0.0, 2);
 
-                $rr = $this->numericCellValue($sheet, "K{$row}");
-                if ($rr === null) {
-                    $rr = Trade::calculateRr($entry, $tp, $sl);
-                }
+                $rr = ($tp !== null && $sl !== null)
+                    ? ($this->numericCellValue($sheet, "K{$row}") ?? Trade::calculateRr($entry, $tp, $sl))
+                    : null;
 
                 $psychology = trim((string) $this->rawCellValue($sheet, "N{$row}"));
                 $entryReason = trim((string) $this->rawCellValue($sheet, "O{$row}"));

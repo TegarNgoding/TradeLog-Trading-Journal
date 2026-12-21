@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Models\Account;
+use App\Models\TradingAccount;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
@@ -29,7 +29,7 @@ class ExcelJournalExportService
     private const PSYCH_LIST = '"Tenang,Percaya Diri,FOMO,Serakah,Takut,Frustrasi,Balas Dendam,Ragu-ragu,Netral,Lainnya"';
     private const USD_FMT = '"$"#,##0.00;[Red]"-$"#,##0.00';
 
-    public function download(Account $account, ?string $month = null, bool $templateOnly = false): StreamedResponse
+    public function download(TradingAccount $account, ?string $month = null, bool $templateOnly = false): StreamedResponse
     {
         $spreadsheet = $templateOnly
             ? $this->buildTemplateWorkbook($account)
@@ -50,7 +50,7 @@ class ExcelJournalExportService
         ]);
     }
 
-    private function buildTemplateWorkbook(Account $account): Spreadsheet
+    private function buildTemplateWorkbook(TradingAccount $account): Spreadsheet
     {
         $spreadsheet = new Spreadsheet();
         $this->buildPanduanSheet($spreadsheet->getActiveSheet());
@@ -80,7 +80,7 @@ class ExcelJournalExportService
         return $spreadsheet;
     }
 
-    private function buildFullWorkbook(Account $account, ?string $month = null): Spreadsheet
+    private function buildFullWorkbook(TradingAccount $account, ?string $month = null): Spreadsheet
     {
         $query = $account->trades()->orderBy('open_time')->orderBy('id');
         if (filled($month)) {
