@@ -103,16 +103,25 @@ class User extends Authenticatable implements MustVerifyEmail
             default => "{$prefix}\${$formatted}",
         };
     }
+protected ?TradingAccount $cachedDefaultAccount = null;
 
     public function ensureDefaultAccount(): TradingAccount
     {
+        if ($this->cachedDefaultAccount !== null && $this->cachedDefaultAccount->exists) {
+            return $this->cachedDefaultAccount;
+        }
+
+        if ($this->relationLoaded('tradingAccounts') && $this->tradingAccounts->isNotEmpty()) {
+            return $this->cachedDefaultAccount = $this->tradingAccounts->sortBy('id')->first();
+        }
+
         $account = $this->tradingAccounts()->oldest('id')->first();
 
         if ($account) {
-            return $account;
+            return $this->cachedDefaultAccount = $account;
         }
 
-        return $this->tradingAccounts()->create([
+        return $this->cachedDefaultAccount = $this->tradingAccounts()->create([
             'name' => 'Jurnal Utama',
             'broker' => 'Manual',
             'platform' => 'Manual',
