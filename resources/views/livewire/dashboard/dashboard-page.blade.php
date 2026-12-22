@@ -1,12 +1,6 @@
 <div class="space-y-6">
     {{-- Header Filter Periode --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-            <h2 class="text-base font-bold">Ringkasan Performa Trading</h2>
-            <p class="text-xs text-slate-500 dark:text-slate-400">
-                Menampilkan {{ $accounts->count() }} akun aktif · Zona waktu {{ $user->timezone }}
-            </p>
-        </div>
 
         <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
             @foreach (['7d' => '7 Hari', '30d' => '30 Hari', '90d' => '90 Hari', 'ytd' => 'YTD', 'all' => 'Semua'] as $key => $label)

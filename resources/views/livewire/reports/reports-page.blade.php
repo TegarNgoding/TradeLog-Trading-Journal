@@ -1,10 +1,6 @@
 <div class="space-y-6">
     {{-- Header & Kontrol Periode --}}
     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div>
-            <h2 class="text-base font-bold">Rekap & Laporan Performa ({{ $periodLabel }})</h2>
-            <p class="text-xs text-slate-400">Perbandingan periode berjalan terhadap periode sebelumnya beserta rincian Pair, Strategi & Sesi.</p>
-        </div>
 
         <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex rounded-xl border border-slate-800 bg-slate-900 p-1">
