@@ -7,14 +7,82 @@
     --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
+/* Tema Terang Lembut (matte sage-grey, nyaman di mata) */
+:root {
+    color-scheme: light;
+    --color-white: #eff2ef;
+    --color-slate-50: #e3e8e5;
+    --color-slate-100: #d7deda;
+    --color-slate-200: #c5cec9;
+    --color-slate-300: #aeb8b3;
+    --color-slate-400: #66716d;
+    --color-slate-500: #505956;
+    --color-slate-600: #3d4543;
+    --color-slate-700: #2f3439;
+    --color-slate-800: #252131;
+    --color-slate-900: #1b1725;
+    --color-slate-950: #14111c;
+
+    --color-indigo-50: #e4f0ef;
+    --color-indigo-100: #cbe3e2;
+    --color-indigo-200: #a6d0ce;
+    --color-indigo-300: #77b6b3;
+    --color-indigo-400: #3d8f8e;
+    --color-indigo-500: #297c7d;
+    --color-indigo-600: #216869;
+    --color-indigo-700: #1a5455;
+    --color-indigo-800: #144142;
+    --color-indigo-900: #0f3132;
+    --color-indigo-950: #0a2223;
+}
+
+/* Tema Gelap Kustom: Primary #1b1725 | Secondary #216869 | Element #dce1de */
+:root.dark {
+    color-scheme: dark;
+    --color-white: #dce1de;
+    --color-slate-50: #e6eae8;
+    --color-slate-100: #dce1de;
+    --color-slate-200: #cdd4d0;
+    --color-slate-300: #bec6c2;
+    --color-slate-400: #9fa8a5;
+    --color-slate-500: #7e8687;
+    --color-slate-600: #5e5870;
+    --color-slate-700: #443d59;
+    --color-slate-800: #312b42;
+    --color-slate-900: #231e30;
+    --color-slate-950: #1b1725;
+
+    --color-indigo-50: #ebf7f6;
+    --color-indigo-100: #d4efed;
+    --color-indigo-200: #b2e2df;
+    --color-indigo-300: #8ad0cc;
+    --color-indigo-400: #67b9b5;
+    --color-indigo-500: #247071;
+    --color-indigo-600: #216869;
+    --color-indigo-700: #1a5455;
+    --color-indigo-800: #154445;
+    --color-indigo-900: #113536;
+    --color-indigo-950: #0c2627;
+}
+
 @layer base {
     body {
         font-family: var(--font-sans);
         -webkit-font-smoothing: antialiased;
+        transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .dark select option {
+        background-color: #231e30;
+        color: #dce1de;
     }
 
     .font-numeric {
         font-family: var(--font-mono);
         font-variant-numeric: tabular-nums;
+    }
+
+    [x-cloak] {
+        display: none !important;
     }
 }

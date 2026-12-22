@@ -3,20 +3,27 @@
 namespace App\Livewire\Journal;
 
 use App\Models\Trade;
+use App\Models\TradeAttachment;
+use App\Models\TradeNote;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
 #[Title('Jurnal Trading — TradeLog')]
 class JournalIndexPage extends Component
 {
+    use WithFileUploads;
+
     public string $selectedMonth = '';
     public string $initial_balance = '0';
+    public bool $showTradeForm = false;
 
-    // Form input manual (persis kolom jurnal Excel Anda)
+    // Data transaksi & evaluasi terpadu (satu sumber input)
     public ?int $editingTradeId = null;
     public string $trade_date = '';
     public string $symbol = 'XAUUSD';
@@ -29,8 +36,15 @@ class JournalIndexPage extends Component
     public string $risk_amount = '';
     public string $pnl_net = '';
     public string $psychology_tag = 'Tenang';
+    public ?int $psychology_score = null;
+    public ?int $strategy_id = null;
     public string $entry_reason = '';
     public string $reflection_notes = '';
+    public array $selectedTags = [];
+
+    // Screenshot chart (maks 5 file, 5 MB per file)
+    public array $screenshots = [];
+    public string $screenshot_caption = '';
 
     public array $pairPresets = [
         'XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCHF', 'USDCAD',
@@ -49,6 +63,31 @@ class JournalIndexPage extends Component
         $account = Auth::user()->ensureDefaultAccount();
         $this->initial_balance = number_format((float) $account->initial_balance, 2, '.', '');
         $this->trade_date = now()->toDateString();
+
+        $editId = request()->integer('edit');
+        if ($editId > 0 && $account->trades()->whereKey($editId)->exists()) {
+            $this->editTrade($editId);
+        }
+    }
+
+    public function openCreateModal(): void
+    {
+        $this->resetForm();
+        $this->showTradeForm = true;
+    }
+
+    public function closeTradeModal(): void
+    {
+        $this->resetForm();
+        $this->showTradeForm = false;
+    }
+
+    public function removeTempScreenshot(int $index): void
+    {
+        if (isset($this->screenshots[$index])) {
+            unset($this->screenshots[$index]);
+            $this->screenshots = array_values($this->screenshots);
+        }
     }
 
     public function saveInitialBalance(): void
@@ -80,8 +119,15 @@ class JournalIndexPage extends Component
             'risk_amount' => ['nullable', 'numeric', 'min:0'],
             'pnl_net' => ['required', 'numeric'],
             'psychology_tag' => ['nullable', 'string', 'max:100'],
+            'psychology_score' => ['nullable', 'integer', 'min:1', 'max:5'],
+            'strategy_id' => ['nullable', 'integer'],
             'entry_reason' => ['nullable', 'string', 'max:5000'],
             'reflection_notes' => ['nullable', 'string', 'max:5000'],
+            'selectedTags' => ['array'],
+            'selectedTags.*' => ['integer'],
+            'screenshots' => ['nullable', 'array', 'max:5'],
+            'screenshots.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'screenshot_caption' => ['nullable', 'string', 'max:200'],
         ]);
 
         $account = Auth::user()->ensureDefaultAccount();
@@ -91,6 +137,9 @@ class JournalIndexPage extends Component
         $tp = filled($validated['tp_price']) ? round((float) $validated['tp_price'], 5) : null;
         $sl = filled($validated['sl_price']) ? round((float) $validated['sl_price'], 5) : null;
         $exit = round((float) $validated['exit_price'], 5);
+        $psychTag = trim((string) $validated['psychology_tag']) ?: null;
+        $entryReason = trim((string) $validated['entry_reason']) ?: null;
+        $reflectionNotes = trim((string) $validated['reflection_notes']) ?: null;
 
         $data = [
             'account_id' => $account->id,
@@ -109,31 +158,84 @@ class JournalIndexPage extends Component
             'commission' => 0,
             'swap' => 0,
             'pnl_net' => round((float) $validated['pnl_net'], 2),
-            'psychology_tag' => trim((string) $validated['psychology_tag']) ?: null,
-            'entry_reason' => trim((string) $validated['entry_reason']) ?: null,
-            'reflection_notes' => trim((string) $validated['reflection_notes']) ?: null,
+            'psychology_tag' => $psychTag,
+            'entry_reason' => $entryReason,
+            'reflection_notes' => $reflectionNotes,
             'period_label' => $date->locale('id')->translatedFormat('F Y'),
             'source' => 'manual',
             'status' => 'closed',
         ];
 
-        if ($this->editingTradeId) {
+        $isEdit = $this->editingTradeId !== null;
+        if ($isEdit) {
             $trade = $account->trades()->findOrFail($this->editingTradeId);
             $trade->update($data);
-            session()->flash('status', 'Transaksi berhasil diperbarui.');
         } else {
-            $account->trades()->create($data);
-            session()->flash('status', 'Transaksi manual berhasil disimpan ke jurnal.');
+            $trade = $account->trades()->create($data);
+        }
+
+        // Sinkronisasi evaluasi ke trade_notes & trade_tag agar detail/analitik konsisten
+        $validStrategyId = filled($validated['strategy_id'])
+            ? Auth::user()->strategies()->whereKey((int) $validated['strategy_id'])->value('id')
+            : null;
+
+        $note = $trade->note ?? new TradeNote(['trade_id' => $trade->id]);
+        $note->fill([
+            'psychology' => $this->mapPsychologyKey($psychTag),
+            'psychology_score' => $validated['psychology_score'],
+            'strategy_id' => $validStrategyId,
+            'entry_reason' => $entryReason,
+            'reflection' => $reflectionNotes,
+        ]);
+        $note->is_complete = filled($psychTag) && filled($entryReason) && filled($reflectionNotes);
+        $note->save();
+
+        $validTagIds = Auth::user()->tags()->whereIn('id', $validated['selectedTags'])->pluck('id')->all();
+        $trade->tags()->sync($validTagIds);
+
+        // Simpan screenshot chart (Supabase S3 pada produksi Vercel, atau disk public di lokal)
+        $uploadWarning = null;
+        if (! empty($this->screenshots)) {
+            $hasSupabase = filled(config('filesystems.disks.supabase.bucket'))
+                && filled(config('filesystems.disks.supabase.key'))
+                && filled(config('filesystems.disks.supabase.secret'))
+                && filled(config('filesystems.disks.supabase.endpoint'));
+            $isVercel = filled(env('VERCEL')) || filled($_ENV['VERCEL'] ?? null);
+
+            if ($isVercel && ! $hasSupabase) {
+                $uploadWarning = 'Transaksi tersimpan, tetapi screenshot belum diunggah karena env SUPABASE_S3_* belum lengkap di Vercel.';
+            } else {
+                $disk = $hasSupabase ? 'supabase' : 'public';
+                try {
+                    foreach ($this->screenshots as $file) {
+                        $path = $file->store("trade-screenshots/{$trade->id}", $disk);
+                        TradeAttachment::create([
+                            'trade_id' => $trade->id,
+                            'path' => $disk.':'.$path,
+                            'caption' => trim($this->screenshot_caption) ?: null,
+                        ]);
+                    }
+                } catch (\Throwable $e) {
+                    $uploadWarning = 'Transaksi tersimpan, tetapi unggah screenshot gagal: '.$e->getMessage();
+                }
+            }
         }
 
         $account->recalculateBalance();
         $this->resetForm();
+        $this->showTradeForm = false;
+
+        if ($uploadWarning) {
+            session()->flash('warning', $uploadWarning);
+        } else {
+            session()->flash('status', $isEdit ? 'Transaksi berhasil diperbarui.' : 'Transaksi baru berhasil disimpan ke jurnal.');
+        }
     }
 
     public function editTrade(int $tradeId): void
     {
         $account = Auth::user()->ensureDefaultAccount();
-        $t = $account->trades()->findOrFail($tradeId);
+        $t = $account->trades()->with(['note', 'tags'])->findOrFail($tradeId);
 
         $this->editingTradeId = $t->id;
         $this->trade_date = $t->open_time->toDateString();
@@ -146,9 +248,41 @@ class JournalIndexPage extends Component
         $this->lot = (string) (float) $t->lot;
         $this->risk_amount = $t->risk_amount !== null ? (string) (float) $t->risk_amount : '';
         $this->pnl_net = number_format((float) $t->pnl_net, 2, '.', '');
-        $this->psychology_tag = (string) ($t->psychology_tag ?? '');
-        $this->entry_reason = (string) ($t->entry_reason ?? '');
-        $this->reflection_notes = (string) ($t->reflection_notes ?? '');
+        $this->psychology_tag = (string) ($t->psychology_tag ?: (TradeNote::PSYCHOLOGIES[$t->note?->psychology] ?? ''));
+        $this->psychology_score = $t->note?->psychology_score;
+        $this->strategy_id = $t->note?->strategy_id;
+        $this->entry_reason = (string) ($t->entry_reason ?: ($t->note?->entry_reason ?? ''));
+        $this->reflection_notes = (string) ($t->reflection_notes ?: ($t->note?->reflection ?? ''));
+        $this->selectedTags = $t->tags->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $this->screenshots = [];
+        $this->screenshot_caption = '';
+        $this->resetValidation();
+        $this->showTradeForm = true;
+    }
+
+    public function deleteAttachment(int $attachmentId): void
+    {
+        if (! $this->editingTradeId) {
+            return;
+        }
+
+        $account = Auth::user()->ensureDefaultAccount();
+        $trade = $account->trades()->findOrFail($this->editingTradeId);
+        $attachment = $trade->attachments()->findOrFail($attachmentId);
+
+        [$disk, $relativePath] = str_contains($attachment->path, ':')
+            ? explode(':', $attachment->path, 2)
+            : ['public', $attachment->path];
+
+        if ($disk !== 'supabase' || filled(config('filesystems.disks.supabase.bucket'))) {
+            try {
+                Storage::disk($disk)->delete($relativePath);
+            } catch (\Throwable) {
+                // Abaikan bila file sudah tidak ada di storage
+            }
+        }
+
+        $attachment->delete();
     }
 
     public function deleteTrade(int $tradeId): void
@@ -158,7 +292,7 @@ class JournalIndexPage extends Component
         $account->recalculateBalance();
 
         if ($this->editingTradeId === $tradeId) {
-            $this->resetForm();
+            $this->closeTradeModal();
         }
 
         session()->flash('status', 'Transaksi berhasil dihapus.');
@@ -168,7 +302,9 @@ class JournalIndexPage extends Component
     {
         $this->reset([
             'editingTradeId', 'entry_price', 'tp_price', 'sl_price',
-            'exit_price', 'risk_amount', 'pnl_net', 'entry_reason', 'reflection_notes',
+            'exit_price', 'risk_amount', 'pnl_net', 'psychology_score',
+            'strategy_id', 'entry_reason', 'reflection_notes', 'selectedTags',
+            'screenshots', 'screenshot_caption',
         ]);
         $this->trade_date = now()->toDateString();
         $this->symbol = 'XAUUSD';
@@ -185,6 +321,27 @@ class JournalIndexPage extends Component
             is_numeric($this->tp_price) ? (float) $this->tp_price : null,
             is_numeric($this->sl_price) ? (float) $this->sl_price : null,
         );
+    }
+
+    private function mapPsychologyKey(?string $raw): ?string
+    {
+        if (! filled($raw)) {
+            return null;
+        }
+
+        $normalized = mb_strtolower(trim((string) $raw));
+
+        return match ($normalized) {
+            'calm', 'tenang', 'tenang & objektif' => 'calm',
+            'confident', 'percaya diri' => 'confident',
+            'fomo', 'takut ketinggalan' => 'fomo',
+            'fear', 'takut', 'cemas', 'takut / cemas' => 'fear',
+            'greed', 'serakah', 'maruk' => 'greed',
+            'revenge', 'balas dendam', 'revenge trading' => 'revenge',
+            'bored', 'bosan', 'bosan / asal entry' => 'bored',
+            'hesitant', 'ragu-ragu', 'ragu ragu' => 'hesitant',
+            default => null,
+        };
     }
 
     public function render()
@@ -206,7 +363,6 @@ class JournalIndexPage extends Component
 
         $trades = $query->get();
 
-        // Hitung Saldo Berjalan & Ringkasan Periode (dibulatkan 2 desimal)
         $running = 0.0;
         $rows = $trades->map(function ($t) use (&$running) {
             $running = round($running + (float) $t->pnl_net, 2);
@@ -231,11 +387,18 @@ class JournalIndexPage extends Component
             'avg_loss' => $losses->count() > 0 ? round($sumLoss / $losses->count(), 2) : 0.00,
         ];
 
-return view('livewire.journal.journal-index-page', [
+        $editingAttachments = $this->editingTradeId
+            ? TradeAttachment::where('trade_id', $this->editingTradeId)->latest()->get()
+            : collect();
+
+        return view('livewire.journal.journal-index-page', [
             'account' => $account,
             'rows' => $rows->reverse()->values(),
             'availableMonths' => $availableMonths,
             'summary' => $summary,
+            'strategies' => Auth::user()->strategies()->orderBy('name')->get(),
+            'allTags' => Auth::user()->tags()->orderBy('name')->get(),
+            'editingAttachments' => $editingAttachments,
         ]);
     }
 }
