@@ -2,6 +2,7 @@
   "framework": null,
   "buildCommand": "npm run build && rm -f public/index.php",
   "outputDirectory": "public",
+  "regions": ["sin1"],
   "functions": {
     "api/index.php": {
       "runtime": "vercel-php@0.7.4"
