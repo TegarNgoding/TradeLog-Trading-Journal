@@ -165,10 +165,12 @@
                 </div>
 
                 <div class="flex items-center gap-2.5">
-                    <livewire:components.account-switcher />
-                    <a href="{{ route('settings.profile') }}" wire:navigate class="hidden sm:inline text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
-                        Profil
-                    </a>
+    @persist('account-switcher')
+        <livewire:components.account-switcher />
+    @endpersist
+    <a href="{{ route('settings.profile') }}" wire:navigate.hover class="hidden sm:inline text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+        Profil
+    </a>
                 </div>
             </header>
 
