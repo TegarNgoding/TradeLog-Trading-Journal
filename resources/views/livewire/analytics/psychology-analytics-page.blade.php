@@ -1,8 +1,4 @@
 <div class="space-y-6">
-    <div>
-        <h2 class="text-base font-bold">Analitik Psikologi & Skor Disiplin Trader</h2>
-        <p class="text-xs text-slate-400">Ukur dampak kondisi emosional dan deteksi pola revenge trading terhadap hasil PnL Anda.</p>
-    </div>
 
     {{-- Skor Disiplin (0 - 100) --}}
     <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">

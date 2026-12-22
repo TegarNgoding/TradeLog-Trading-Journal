@@ -1,8 +1,4 @@
 <div class="space-y-6 max-w-4xl">
-    <div>
-        <h2 class="text-base font-bold">Aturan Manajemen Risiko & Target Profit</h2>
-        <p class="text-xs text-slate-400">Tetapkan batasan risiko per akun untuk menjaga disiplin dan memantau progres target bulanan.</p>
-    </div>
 
     <x-ui.card>
         <form wire:submit="saveRule" class="space-y-4">

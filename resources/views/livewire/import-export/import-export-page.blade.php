@@ -1,10 +1,4 @@
 <div class="space-y-6">
-    <div>
-        <h1 class="text-2xl font-bold text-white">Impor & Ekspor Excel</h1>
-        <p class="text-sm text-slate-400">
-            Unggah file workbook Trading Journal (.xlsx) dengan format MULAI–AKHIR Anda, atau ekspor kembali seluruh data ke Excel lengkap dengan rumus & grafik Dashboard.
-        </p>
-    </div>
 
     @if (session('status'))
         <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">

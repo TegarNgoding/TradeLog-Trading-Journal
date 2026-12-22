@@ -2,10 +2,6 @@
     <div class="lg:col-span-2 space-y-4">
         <x-ui.card>
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-800 pb-4 mb-4">
-                <div>
-                    <h2 class="text-base font-bold">Jurnal Harian (Pre-Market & Post-Market)</h2>
-                    <p class="text-xs text-slate-400">Catat rencana analisis sebelum sesi dimulai dan evaluasi kedisiplinan setelah sesi berakhir.</p>
-                </div>
                 <input type="date" wire:model.live="date" class="rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs">
             </div>
 
