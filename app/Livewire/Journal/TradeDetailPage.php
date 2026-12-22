@@ -4,37 +4,22 @@ namespace App\Livewire\Journal;
 
 use App\Models\AuditLog;
 use App\Models\Trade;
-use App\Models\TradeAttachment;
 use App\Models\TradeNote;
 use App\Services\BalanceCalculator;
 use Carbon\Carbon;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
-#[Title('Detail Trade')]
+#[Title('Detail Trade — TradeLog')]
 class TradeDetailPage extends Component
 {
-    use AuthorizesRequests, WithFileUploads;
+    use AuthorizesRequests;
 
     public Trade $trade;
-
-    // 3 Input Manual (FR-3.2)
-    public string $psychology = '';
-    public ?int $psychology_score = null;
-    public ?int $strategy_id = null;
-    public string $entry_reason = '';
-    public string $reflection = '';
-    public array $selectedTags = [];
-
-    // Upload Screenshot (FR-10.2: maks 5MB, JPG/PNG/WebP)
-    public $screenshot;
-    public string $screenshot_caption = '';
 
     // Controlled Override Data Otomatis (FR-3.6)
     public bool $showOverrideModal = false;
@@ -51,90 +36,7 @@ class TradeDetailPage extends Component
     public function mount(Trade $trade): void
     {
         $this->authorize('view', $trade);
-        $this->trade = $trade->load(['account', 'note', 'tags', 'attachments']);
-
-        $this->psychology = (string) ($this->trade->note?->psychology ?? '');
-        $this->psychology_score = $this->trade->note?->psychology_score;
-        $this->strategy_id = $this->trade->note?->strategy_id;
-        $this->entry_reason = (string) ($this->trade->note?->entry_reason ?? '');
-        $this->reflection = (string) ($this->trade->note?->reflection ?? '');
-        $this->selectedTags = $this->trade->tags->pluck('id')->map(fn ($id) => (int) $id)->all();
-    }
-
-    public function saveJournalNotes(): void
-    {
-        $this->authorize('update', $this->trade);
-
-        $validated = $this->validate([
-            'psychology' => ['nullable', 'string', 'max:30'],
-            'psychology_score' => ['nullable', 'integer', 'min:1', 'max:5'],
-            'strategy_id' => ['nullable', 'integer'],
-            'entry_reason' => ['nullable', 'string', 'max:5000'],
-            'reflection' => ['nullable', 'string', 'max:5000'],
-            'selectedTags' => ['array'],
-            'selectedTags.*' => ['integer'],
-        ]);
-
-        $note = $this->trade->note ?? new TradeNote(['trade_id' => $this->trade->id]);
-        $note->fill([
-            'psychology' => $validated['psychology'] ?: null,
-            'psychology_score' => $validated['psychology_score'],
-            'strategy_id' => $validated['strategy_id'],
-            'entry_reason' => $validated['entry_reason'] ?: null,
-            'reflection' => $validated['reflection'] ?: null,
-        ]);
-        $note->is_complete = $note->evaluateCompleteness();
-        $note->save();
-
-        $validTagIds = Auth::user()->tags()->whereIn('id', $validated['selectedTags'])->pluck('id')->all();
-        $this->trade->tags()->sync($validTagIds);
-
-        $this->trade->load(['note', 'tags']);
-
-        $statusText = $note->is_complete
-            ? 'Catatan jurnal disimpan — Status: Lengkap.'
-            : 'Catatan disimpan — Status masih "Perlu dilengkapi" (lengkapi 3 kolom utama).';
-
-        $this->dispatch('notify', type: 'success', text: $statusText);
-    }
-
-    public function uploadScreenshot(): void
-    {
-        $this->authorize('update', $this->trade);
-
-        $this->validate([
-            'screenshot' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'screenshot_caption' => ['nullable', 'string', 'max:200'],
-        ]);
-
-        $disk = filled(config('filesystems.disks.supabase.bucket')) ? 'supabase' : 'public';
-        $path = $this->screenshot->store("trade-screenshots/{$this->trade->id}", $disk);
-
-        TradeAttachment::create([
-            'trade_id' => $this->trade->id,
-            'path' => $disk.':'.$path,
-            'caption' => $this->screenshot_caption ?: null,
-        ]);
-
-        $this->reset(['screenshot', 'screenshot_caption']);
-        $this->trade->load('attachments');
-        $this->dispatch('notify', type: 'success', text: 'Screenshot chart berhasil diunggah.');
-    }
-
-    public function deleteAttachment(int $attachmentId): void
-    {
-        $this->authorize('update', $this->trade);
-        $attachment = $this->trade->attachments()->findOrFail($attachmentId);
-
-        [$disk, $relativePath] = str_contains($attachment->path, ':')
-            ? explode(':', $attachment->path, 2)
-            : ['public', $attachment->path];
-
-        Storage::disk($disk)->delete($relativePath);
-        $attachment->delete();
-
-        $this->trade->load('attachments');
-        $this->dispatch('notify', type: 'success', text: 'Screenshot dihapus.');
+        $this->trade = $trade->load(['account', 'note.strategy', 'tags', 'attachments']);
     }
 
     public function openOverrideModal(): void
@@ -176,8 +78,6 @@ class TradeDetailPage extends Component
         ]);
 
         $oldValues = $this->trade->only(['entry_price', 'exit_price', 'tp', 'sl', 'lot', 'pnl_net', 'status', 'close_time']);
-
-        // Simpan snapshot data asli broker bila belum pernah di-snapshot (FR-3.6)
         $rawBroker = $this->trade->raw_broker_data ?? ['original_snapshot' => $oldValues];
 
         $closeUtc = ($validated['ov_status'] === 'closed' && filled($validated['ov_close_time']))
@@ -207,18 +107,26 @@ class TradeDetailPage extends Component
             $this->trade->fresh()->only(['entry_price', 'exit_price', 'tp', 'sl', 'lot', 'pnl_net', 'status', 'close_time'])
         );
 
-        $this->trade = $this->trade->fresh(['account', 'note', 'tags', 'attachments']);
+        $this->trade = $this->trade->fresh(['account', 'note.strategy', 'tags', 'attachments']);
         $this->showOverrideModal = false;
         $this->dispatch('notify', type: 'success', text: 'Override terkontrol diterapkan dan dicatat dalam Audit Log.');
     }
 
     public function render()
     {
+        $psychTag = $this->trade->psychology_tag
+            ?: (TradeNote::PSYCHOLOGIES[$this->trade->note?->psychology] ?? null);
+        $entryReason = $this->trade->entry_reason ?: ($this->trade->note?->entry_reason ?: null);
+        $reflection = $this->trade->reflection_notes ?: ($this->trade->note?->reflection ?: null);
+        $isComplete = (bool) ($this->trade->note?->is_complete)
+            || (filled($psychTag) && filled($entryReason) && filled($reflection));
+
         return view('livewire.journal.trade-detail-page', [
             'user' => Auth::user(),
-            'psychologies' => TradeNote::PSYCHOLOGIES,
-            'strategies' => Auth::user()->strategies()->orderBy('name')->get(),
-            'allTags' => Auth::user()->tags()->orderBy('name')->get(),
+            'displayPsychology' => $psychTag,
+            'displayEntryReason' => $entryReason,
+            'displayReflection' => $reflection,
+            'isComplete' => $isComplete,
             'auditLogs' => AuditLog::where('entity', 'trade')
                 ->where('entity_id', $this->trade->id)
                 ->latest()
