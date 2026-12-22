@@ -1,39 +1,48 @@
 <div class="space-y-6">
-    {{-- Header, Modal Awal & Tombol Tambah Jurnal --}}
-    <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-            <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">Catatan Jurnal Trade</h2>
-            <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-                Klik langsung baris trade untuk membuka detail lengkap — R:R, Hasil, dan Saldo Berjalan terhitung otomatis.
-            </p>
-        </div>
-
-        <div class="flex flex-wrap items-end gap-3">
-            <form wire:submit="saveInitialBalance" class="flex items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900/90">
-                <div>
-                    <label class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Modal Awal ($)</label>
-                    <input type="number" step="0.01" wire:model="initial_balance"
-                           class="mt-1 w-32 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 font-numeric text-sm text-slate-900 focus:border-indigo-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
-                </div>
-                <button type="submit" class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600">
+    {{-- Toolbar Atas (Rata Kiri Semua: Modal Awal, Tambah Jurnal, Export, Filter) --}}
+    <div class="space-y-3">
+        <div class="flex flex-wrap items-center justify-start gap-2.5">
+            <form wire:submit="saveInitialBalance" class="inline-flex min-h-11 flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 sm:h-11 sm:flex-nowrap sm:py-0 dark:border-slate-800 dark:bg-slate-900/90">
+                <label class="whitespace-nowrap text-xs font-medium text-slate-500 dark:text-slate-400">Modal Awal ($)</label>
+                <input type="number" step="0.01" wire:model="initial_balance"
+                       class="h-8 w-24 rounded-lg border border-slate-300 bg-slate-50 px-2 font-numeric text-sm text-slate-900 focus:border-indigo-600 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                <button type="submit" class="inline-flex h-8 items-center rounded-lg bg-slate-800 px-3 text-xs font-semibold text-white transition hover:bg-slate-700 dark:bg-slate-700 dark:hover:bg-slate-600">
                     Simpan
                 </button>
-                <div class="border-l border-slate-200 pl-3 text-right dark:border-slate-800">
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Saldo Saat Ini</p>
-                    <p class="font-numeric text-sm font-bold text-emerald-700 dark:text-emerald-400">${{ number_format((float) $account->current_balance, 2) }}</p>
+                <div class="flex items-center gap-1.5 border-l border-slate-200 pl-2.5 dark:border-slate-800">
+                    <span class="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">Saldo:</span>
+                    <span class="whitespace-nowrap font-numeric text-sm font-bold text-emerald-700 dark:text-emerald-400">${{ number_format((float) $account->current_balance, 2) }}</span>
                 </div>
             </form>
 
             <button
                 type="button"
                 wire:click="openCreateModal"
-                class="inline-flex h-11 items-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+                class="inline-flex h-11 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
             >
                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                     <path d="M12 5v14M5 12h14"/>
                 </svg>
                 <span>Tambah Jurnal</span>
             </button>
+
+            <a href="{{ route('export.excel', $selectedMonth ? ['month' => $selectedMonth] : []) }}"
+               class="inline-flex h-11 items-center rounded-xl border border-emerald-600/30 bg-emerald-600/15 px-4 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-600/25 dark:text-emerald-300">
+                Export Excel (.xlsx) {{ $selectedMonth ? 'Bulan Ini' : 'Semua Periode' }}
+            </a>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-start gap-2">
+            <label class="text-xs font-medium text-slate-500 dark:text-slate-400">Filter Periode:</label>
+            <select wire:model.live="selectedMonth" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                <option value="">Semua Periode</option>
+                @foreach ($availableMonths as $ym)
+                    <option value="{{ $ym }}">
+                        {{ \Carbon\Carbon::createFromFormat('Y-m', $ym)->locale('id')->translatedFormat('F Y') }}
+                    </option>
+                @endforeach
+            </select>
+            <span wire:loading wire:target="selectedMonth" class="text-xs text-slate-500 dark:text-slate-400">Memuat...</span>
         </div>
     </div>
 
@@ -48,27 +57,6 @@
             {{ session('warning') }}
         </div>
     @endif
-
-    {{-- Filter Periode & Ekspor --}}
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-            <label class="text-xs font-medium text-slate-500 dark:text-slate-400">Filter Periode:</label>
-            <select wire:model.live="selectedMonth" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                <option value="">Semua Periode</option>
-                @foreach ($availableMonths as $ym)
-                    <option value="{{ $ym }}">
-                        {{ \Carbon\Carbon::createFromFormat('Y-m', $ym)->locale('id')->translatedFormat('F Y') }}
-                    </option>
-                @endforeach
-            </select>
-            <span wire:loading wire:target="selectedMonth" class="text-xs text-slate-500 dark:text-slate-400">Memuat...</span>
-        </div>
-
-        <a href="{{ route('export.excel', $selectedMonth ? ['month' => $selectedMonth] : []) }}"
-           class="rounded-lg border border-emerald-600/30 bg-emerald-600/15 px-3.5 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-600/25 dark:text-emerald-300">
-            Export Excel (.xlsx) {{ $selectedMonth ? 'Bulan Ini' : 'Semua Periode' }}
-        </a>
-    </div>
 
     {{-- Kartu Ringkasan --}}
     <div class="grid grid-cols-2 gap-3 md:grid-cols-4 lg:grid-cols-8">
