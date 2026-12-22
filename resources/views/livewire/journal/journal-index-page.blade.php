@@ -61,6 +61,7 @@
                     </option>
                 @endforeach
             </select>
+            <span wire:loading wire:target="selectedMonth" class="text-xs text-slate-500 dark:text-slate-400">Memuat...</span>
         </div>
 
         <a href="{{ route('export.excel', $selectedMonth ? ['month' => $selectedMonth] : []) }}"
@@ -129,19 +130,23 @@
             </thead>
             <tbody class="divide-y divide-slate-200/80 dark:divide-slate-800/70">
                 @forelse ($rows as $i => $row)
-                    @php($detailUrl = route('journal.show', $row))
+                    @php
+                        $detailUrl = route('journal.show', $row);
+                        $res = $row->result_label;
+                    @endphp
                     <tr
+                        wire:key="trade-row-{{ $row->id }}"
                         onclick="if (!event.target.closest('button, a, input, select, textarea')) { if (window.Livewire?.navigate) { Livewire.navigate('{{ $detailUrl }}'); } else { window.location.href = '{{ $detailUrl }}'; } }"
                         onkeydown="if (event.key === 'Enter' && !event.target.closest('button, a')) { if (window.Livewire?.navigate) { Livewire.navigate('{{ $detailUrl }}'); } else { window.location.href = '{{ $detailUrl }}'; } }"
                         tabindex="0"
                         role="link"
-                        title="Klik untuk membuka detail {{ $row->symbol }} ({{ $row->open_time->format('Y-m-d') }})"
+                        title="Klik untuk membuka detail {{ $row->symbol }} ({{ $row->open_time?->format('Y-m-d') ?? '-' }})"
                         class="cursor-pointer transition hover:bg-slate-100/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-600 dark:hover:bg-slate-800/50"
                     >
                         <td class="px-3 py-2.5 font-numeric">{{ $rows->count() - $i }}</td>
-                        <td class="whitespace-nowrap px-3 py-2.5 font-numeric">{{ $row->open_time->format('Y-m-d') }}</td>
+                        <td class="whitespace-nowrap px-3 py-2.5 font-numeric">{{ $row->open_time?->format('Y-m-d') ?? '-' }}</td>
                         <td class="px-3 py-2.5 font-semibold text-slate-900 dark:text-slate-100">{{ $row->symbol }}</td>
-                        <td class="px-3 py-2.5 font-semibold uppercase {{ strtolower($row->direction) === 'buy' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400' }}">
+                        <td class="px-3 py-2.5 font-semibold uppercase {{ strtolower((string) $row->direction) === 'buy' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400' }}">
                             {{ $row->direction }}
                         </td>
                         <td class="whitespace-nowrap px-3 py-2.5 font-mono text-[11px]">
@@ -157,7 +162,6 @@
                             {{ (float) $row->pnl_net < 0 ? '-$' : '$' }}{{ number_format(abs((float) $row->pnl_net), 2) }}
                         </td>
                         <td class="px-3 py-2.5">
-                            @php($res = $row->result_label)
                             <span class="rounded-full px-2 py-0.5 text-[11px] font-semibold {{ $res === 'Profit' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400' : ($res === 'Loss' ? 'bg-rose-500/15 text-rose-700 dark:text-rose-400' : 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300') }}">
                                 {{ $res }}
                             </span>
@@ -182,25 +186,36 @@
         </table>
     </div>
 
-    {{-- Modal Form Tambah / Edit Jurnal Terpadu (Data Trade + Evaluasi & Psikologi + Screenshot) --}}
+    {{-- Modal Form Tambah / Edit Jurnal Terpadu (R:R dihitung instan di browser) --}}
     @if ($showTradeForm)
         <div
+            x-data="{
+                entry: '{{ $entry_price }}',
+                tp: '{{ $tp_price }}',
+                sl: '{{ $sl_price }}',
+                get previewRr() {
+                    const e = parseFloat(this.entry);
+                    const t = parseFloat(this.tp);
+                    const s = parseFloat(this.sl);
+                    if (isNaN(e) || isNaN(t) || isNaN(s)) return null;
+                    const risk = Math.abs(e - s);
+                    if (risk <= 0) return null;
+                    return (Math.abs(t - e) / risk).toFixed(2);
+                }
+            }"
             x-on:keydown.escape.window="$wire.closeTradeModal()"
             @click.self="$wire.closeTradeModal()"
             class="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-slate-950/75 p-4 backdrop-blur-xs sm:py-8"
         >
             <div class="w-full max-w-4xl rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
-                {{-- Header Modal --}}
                 <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800">
                     <div class="flex flex-wrap items-center gap-2.5">
                         <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
                             {{ $editingTradeId ? 'Edit Catatan Jurnal' : 'Tambah Jurnal Baru' }}
                         </h3>
-                        @if ($this->previewRr !== null)
-                            <span class="rounded-full bg-indigo-500/15 px-3 py-0.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
-                                R:R otomatis: {{ number_format($this->previewRr, 2) }}R
-                            </span>
-                        @endif
+                        <span x-show="previewRr !== null" x-cloak class="rounded-full bg-indigo-500/15 px-3 py-0.5 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                            R:R otomatis: <span x-text="previewRr"></span>R
+                        </span>
                     </div>
                     <button
                         type="button"
@@ -263,25 +278,29 @@
                                 @error('pnl_net') <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p> @enderror
                             </div>
 
-                            <div class="md:col-span-1.5 sm:col-span-1">
+                            <div>
                                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Harga Entry *</label>
-                                <input type="number" step="0.00001" wire:model.live="entry_price" class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-numeric text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                                <input type="number" step="0.00001" wire:model="entry_price" x-on:input="entry = $event.target.value"
+                                       class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-numeric text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
                                 @error('entry_price') <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p> @enderror
                             </div>
 
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Harga TP</label>
-                                <input type="number" step="0.00001" wire:model.live="tp_price" class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-numeric text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                                <input type="number" step="0.00001" wire:model="tp_price" x-on:input="tp = $event.target.value"
+                                       class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-numeric text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
                             </div>
 
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Harga SL</label>
-                                <input type="number" step="0.00001" wire:model.live="sl_price" class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-numeric text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                                <input type="number" step="0.00001" wire:model="sl_price" x-on:input="sl = $event.target.value"
+                                       class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-numeric text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
                             </div>
 
                             <div>
                                 <label class="block text-xs font-medium text-slate-600 dark:text-slate-300">Harga Exit *</label>
-                                <input type="number" step="0.00001" wire:model="exit_price" class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-numeric text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
+                                <input type="number" step="0.00001" wire:model="exit_price"
+                                       class="mt-1 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 font-numeric text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
                                 @error('exit_price') <p class="mt-1 text-xs text-rose-600 dark:text-rose-400">{{ $message }}</p> @enderror
                             </div>
 
@@ -297,7 +316,7 @@
                         </div>
                     </div>
 
-                    {{-- Bagian 2: Evaluasi & Psikologi (Satu kali isi) --}}
+                    {{-- Bagian 2: Evaluasi & Psikologi --}}
                     <div class="space-y-4 border-t border-slate-200 pt-5 dark:border-slate-800">
                         <h4 class="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">2. Evaluasi & Psikologi</h4>
 
@@ -319,8 +338,8 @@
                                     @for ($s = 1; $s <= 5; $s++)
                                         <button
                                             type="button"
-                                            wire:click="$set('psychology_score', {{ $psychology_score === $s ? 'null' : $s }})"
-                                            class="h-9 w-9 rounded-lg font-numeric text-xs font-bold transition {{ $psychology_score === $s ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700' }}"
+                                            wire:click="$set('psychology_score', {{ (int) $psychology_score === $s ? 'null' : $s }})"
+                                            class="h-9 w-9 rounded-lg font-numeric text-xs font-bold transition {{ (int) $psychology_score === $s ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700' }}"
                                         >
                                             {{ $s }}
                                         </button>
@@ -378,18 +397,18 @@
                                    class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100">
                         </div>
 
-                        @if (! empty($screenshots))
+                        @if (is_array($screenshots) && ! empty($screenshots))
                             <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
                                 @foreach ($screenshots as $idx => $file)
+                                    @php
+                                        $previewUrl = null;
+                                        try { $previewUrl = $file->temporaryUrl(); } catch (\Throwable) {}
+                                    @endphp
                                     <div class="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-950">
-                                        @php
-                                            $previewUrl = null;
-                                            try { $previewUrl = $file->temporaryUrl(); } catch (\Throwable) {}
-                                        @endphp
                                         @if ($previewUrl)
                                             <img src="{{ $previewUrl }}" alt="Preview" class="h-24 w-full object-cover">
                                         @else
-                                            <div class="flex h-24 items-center justify-center px-2 text-center text-[11px] text-slate-500">{{ $file->getClientOriginalName() }}</div>
+                                            <div class="flex h-24 items-center justify-center px-2 text-center text-[11px] text-slate-500">{{ method_exists($file, 'getClientOriginalName') ? $file->getClientOriginalName() : 'File' }}</div>
                                         @endif
                                         <button type="button" wire:click="removeTempScreenshot({{ $idx }})" class="absolute right-1.5 top-1.5 rounded-md bg-slate-950/75 px-1.5 py-0.5 text-[10px] font-semibold text-white hover:bg-rose-600">
                                             ×
@@ -404,10 +423,12 @@
                                 <p class="mb-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">Screenshot tersimpan:</p>
                                 <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
                                     @foreach ($editingAttachments as $att)
-                                        @php($imgUrl = route('screenshots.show', ['screenshot' => $att->id, 'source' => 'attachment']))
+                                        @php
+                                            $imgUrl = route('screenshots.show', ['screenshot' => $att->id, 'source' => 'attachment']);
+                                        @endphp
                                         <div class="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
                                             <a href="{{ $imgUrl }}" target="_blank" rel="noopener">
-                                                <img src="{{ $imgUrl }}" alt="{{ $att->caption ?? 'Chart' }}" class="h-24 w-full object-cover">
+                                                <img src="{{ $imgUrl }}" alt="{{ $att->caption ?? 'Chart' }}" loading="lazy" class="h-24 w-full object-cover">
                                             </a>
                                             <div class="flex items-center justify-between gap-2 px-2 py-1.5 text-[11px]">
                                                 <span class="truncate text-slate-500 dark:text-slate-400">{{ $att->caption ?: 'Chart' }}</span>
