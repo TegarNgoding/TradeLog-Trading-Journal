@@ -8,17 +8,15 @@ use App\Models\TradeNote;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
-use Livewire\WithFileUploads;
 
 #[Layout('layouts.app')]
 #[Title('Jurnal Trading — TradeLog')]
 class JournalIndexPage extends Component
 {
-    use WithFileUploads;
-
     public string $selectedMonth = '';
     public string $initial_balance = '0';
     public bool $showTradeForm = false;
@@ -41,9 +39,6 @@ class JournalIndexPage extends Component
     public string $entry_reason = '';
     public string $reflection_notes = '';
     public array $selectedTags = [];
-
-    // Jangan diketik ketat array agar aman saat hidrasi file upload Livewire
-    public $screenshots = [];
     public string $screenshot_caption = '';
 
     private mixed $cachedAccount = null;
@@ -84,14 +79,6 @@ class JournalIndexPage extends Component
         $this->showTradeForm = false;
     }
 
-    public function removeTempScreenshot(int $index): void
-    {
-        if (is_array($this->screenshots) && isset($this->screenshots[$index])) {
-            unset($this->screenshots[$index]);
-            $this->screenshots = array_values($this->screenshots);
-        }
-    }
-
     public function saveInitialBalance(): void
     {
         $validated = $this->validate([
@@ -107,12 +94,8 @@ class JournalIndexPage extends Component
         session()->flash('status', 'Modal Awal diperbarui menjadi $'.number_format((float) $validated['initial_balance'], 2).'.');
     }
 
-    public function saveTrade(): void
+    public function saveTrade(array $uploadedScreenshots = []): void
     {
-        if (! is_array($this->screenshots)) {
-            $this->screenshots = $this->screenshots ? [$this->screenshots] : [];
-        }
-
         $validated = $this->validate([
             'trade_date' => ['required', 'date'],
             'symbol' => ['required', 'string', 'max:30'],
@@ -131,10 +114,55 @@ class JournalIndexPage extends Component
             'reflection_notes' => ['nullable', 'string', 'max:5000'],
             'selectedTags' => ['array'],
             'selectedTags.*' => ['integer'],
-            'screenshots' => ['nullable', 'array', 'max:5'],
-            'screenshots.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'screenshot_caption' => ['nullable', 'string', 'max:200'],
         ]);
+
+        // Validasi screenshot sebelum menyimpan transaksi
+        $parsedImages = [];
+        if (! empty($uploadedScreenshots)) {
+            if (count($uploadedScreenshots) > 5) {
+                $this->addError('screenshots', 'Maksimal 5 screenshot per sekali simpan.');
+                return;
+            }
+
+            foreach ($uploadedScreenshots as $item) {
+                $dataUrl = is_array($item) ? (string) ($item['dataUrl'] ?? '') : '';
+                if (! preg_match('/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/s', $dataUrl, $matches)) {
+                    $this->addError('screenshots', 'Format gambar harus JPG, PNG, atau WebP.');
+                    return;
+                }
+
+                $binary = base64_decode(str_replace(["\r", "\n"], '', $matches[2]), true);
+                if ($binary === false || strlen($binary) === 0) {
+                    $this->addError('screenshots', 'Salah satu file gambar gagal dibaca.');
+                    return;
+                }
+
+                if (strlen($binary) > 2 * 1024 * 1024) {
+                    $this->addError('screenshots', 'Ukuran gambar setelah kompresi melebihi 2 MB.');
+                    return;
+                }
+
+                $info = @getimagesizefromstring($binary);
+                $realMime = is_array($info) ? ($info['mime'] ?? '') : '';
+                if (! in_array($realMime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+                    $this->addError('screenshots', 'File yang dipilih bukan gambar valid (JPG/PNG/WebP).');
+                    return;
+                }
+
+                $ext = match ($realMime) {
+                    'image/png' => 'png',
+                    'image/webp' => 'webp',
+                    default => 'jpg',
+                };
+
+                $parsedImages[] = [
+                    'binary' => $binary,
+                    'mime' => $realMime,
+                    'ext' => $ext,
+                ];
+            }
+        }
 
         $account = $this->resolveAccount();
         $date = Carbon::parse($validated['trade_date']);
@@ -210,31 +238,55 @@ class JournalIndexPage extends Component
             $warnings[] = 'Catatan lanjutan gagal disinkronkan: '.$e->getMessage();
         }
 
-        // Simpan screenshot chart
-        if (! empty($this->screenshots)) {
+        // Simpan screenshot secara permanen (Supabase S3 jika lengkap, fallback otomatis ke PostgreSQL)
+        if (! empty($parsedImages)) {
+            $caption = trim($this->screenshot_caption) ?: null;
             $hasSupabase = filled(config('filesystems.disks.supabase.bucket'))
                 && filled(config('filesystems.disks.supabase.key'))
                 && filled(config('filesystems.disks.supabase.secret'))
                 && filled(config('filesystems.disks.supabase.endpoint'));
-            $isVercel = filled($_SERVER['VERCEL'] ?? null) || filled($_ENV['VERCEL'] ?? null);
 
-            if ($isVercel && ! $hasSupabase) {
-                $warnings[] = 'Screenshot belum diunggah karena env SUPABASE_S3_* belum lengkap di Vercel.';
-            } else {
-                $disk = $hasSupabase ? 'supabase' : 'public';
-                try {
-                    foreach ($this->screenshots as $file) {
-                        $path = $file->store("trade-screenshots/{$trade->id}", $disk);
+            $s3FallbackUsed = false;
+
+            foreach ($parsedImages as $img) {
+                $objectPath = 'trade-screenshots/'.$trade->id.'/'.Str::uuid()->toString().'.'.$img['ext'];
+                $savedToS3 = false;
+
+                if ($hasSupabase) {
+                    try {
+                        Storage::disk('supabase')->put($objectPath, $img['binary'], [
+                            'ContentType' => $img['mime'],
+                        ]);
                         TradeAttachment::create([
                             'trade_id' => $trade->id,
-                            'path' => $disk.':'.$path,
-                            'caption' => trim($this->screenshot_caption) ?: null,
+                            'path' => 'supabase:'.$objectPath,
+                            'caption' => $caption,
                         ]);
+                        $savedToS3 = true;
+                    } catch (\Throwable $e) {
+                        report($e);
+                        $s3FallbackUsed = true;
                     }
-                } catch (\Throwable $e) {
-                    report($e);
-                    $warnings[] = 'Unggah screenshot gagal: '.$e->getMessage();
                 }
+
+                if (! $savedToS3) {
+                    try {
+                        TradeAttachment::create([
+                            'trade_id' => $trade->id,
+                            'path' => 'db:'.$objectPath,
+                            'caption' => $caption,
+                            'mime_type' => $img['mime'],
+                            'file_data' => base64_encode($img['binary']),
+                        ]);
+                    } catch (\Throwable $e) {
+                        report($e);
+                        $warnings[] = 'Screenshot gagal disimpan. Pastikan migrasi database terbaru sudah dijalankan (php artisan migrate --force). Detail: '.$e->getMessage();
+                    }
+                }
+            }
+
+            if ($s3FallbackUsed) {
+                $warnings[] = 'Unggah ke Supabase S3 gagal, screenshot otomatis disimpan permanen di database.';
             }
         }
 
@@ -271,7 +323,6 @@ class JournalIndexPage extends Component
         $this->entry_reason = (string) ($t->entry_reason ?: ($t->note?->entry_reason ?? ''));
         $this->reflection_notes = (string) ($t->reflection_notes ?: ($t->note?->reflection ?? ''));
         $this->selectedTags = $t->tags->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $this->screenshots = [];
         $this->screenshot_caption = '';
         $this->resetValidation();
         $this->showTradeForm = true;
@@ -285,17 +336,17 @@ class JournalIndexPage extends Component
 
         $account = $this->resolveAccount();
         $trade = $account->trades()->findOrFail($this->editingTradeId);
-        $attachment = $trade->attachments()->findOrFail($attachmentId);
+        $attachment = $trade->attachments()->select(['id', 'trade_id', 'path'])->findOrFail($attachmentId);
 
         [$disk, $relativePath] = str_contains($attachment->path, ':')
             ? explode(':', $attachment->path, 2)
             : ['public', $attachment->path];
 
-        if ($disk !== 'supabase' || filled(config('filesystems.disks.supabase.bucket'))) {
+        if ($disk !== 'db' && ($disk !== 'supabase' || filled(config('filesystems.disks.supabase.bucket')))) {
             try {
                 Storage::disk($disk)->delete($relativePath);
-            } catch (\Throwable) {
-                // Abaikan bila file sudah tidak ada di storage
+            } catch (\Throwable $e) {
+                report($e);
             }
         }
 
@@ -321,7 +372,7 @@ class JournalIndexPage extends Component
             'editingTradeId', 'entry_price', 'tp_price', 'sl_price',
             'exit_price', 'risk_amount', 'pnl_net', 'psychology_score',
             'strategy_id', 'entry_reason', 'reflection_notes', 'selectedTags',
-            'screenshots', 'screenshot_caption',
+            'screenshot_caption',
         ]);
         $this->trade_date = now()->toDateString();
         $this->symbol = 'XAUUSD';
@@ -329,7 +380,6 @@ class JournalIndexPage extends Component
         $this->lot = '0.05';
         $this->psychology_tag = 'Tenang';
         $this->strategy_id = '';
-        $this->screenshots = [];
         $this->resetValidation();
     }
 
@@ -383,7 +433,6 @@ class JournalIndexPage extends Component
 
         $trades = $query->get();
 
-        // Hindari query kedua ke database saat menampilkan semua periode
         if ($this->selectedMonth === '') {
             $availableMonths = $trades
                 ->map(fn ($t) => $t->open_time?->format('Y-m'))
@@ -426,7 +475,6 @@ class JournalIndexPage extends Component
             'avg_loss' => $losses->count() > 0 ? round($sumLoss / $losses->count(), 2) : 0.00,
         ];
 
-        // Lazy-load dropdown & lampiran hanya saat modal dibuka
         $strategies = collect();
         $allTags = collect();
         $editingAttachments = collect();

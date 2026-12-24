@@ -19,6 +19,26 @@ class ScreenshotController extends Controller
             $attachment = TradeAttachment::with('trade.account')->findOrFail($screenshot);
             $this->authorize('view', $attachment->trade);
 
+            if (filled($attachment->file_data)) {
+                $binary = base64_decode((string) $attachment->file_data, true);
+                if ($binary !== false && strlen($binary) > 0) {
+                    $mime = $attachment->mime_type ?: 'image/jpeg';
+                    $rawPath = str_contains((string) $attachment->path, ':')
+                        ? explode(':', (string) $attachment->path, 2)[1]
+                        : (string) $attachment->path;
+                    $filename = basename($rawPath) ?: 'screenshot.jpg';
+
+                    return response()->stream(function () use ($binary) {
+                        echo $binary;
+                    }, 200, [
+                        'Content-Type' => $mime,
+                        'Content-Length' => (string) strlen($binary),
+                        'Content-Disposition' => 'inline; filename="'.addslashes($filename).'"',
+                        'Cache-Control' => 'private, max-age=3600',
+                    ]);
+                }
+            }
+
             return $this->streamStoredPath((string) $attachment->path);
         }
 
@@ -33,6 +53,10 @@ class ScreenshotController extends Controller
         [$disk, $relativePath] = str_contains($storedPath, ':')
             ? explode(':', $storedPath, 2)
             : ['public', $storedPath];
+
+        if ($disk === 'db') {
+            abort(404, 'Data screenshot tidak ditemukan di database.');
+        }
 
         $candidates = array_values(array_unique([$disk, 'public', 'local']));
 
@@ -49,11 +73,12 @@ class ScreenshotController extends Controller
                     return Storage::disk($candidate)->response(
                         $relativePath,
                         basename($relativePath),
-                        ['Cache-Control' => 'private, max-age=300'],
+                        ['Cache-Control' => 'private, max-age=3600'],
                         'inline'
                     );
                 }
-            } catch (\Throwable) {
+            } catch (\Throwable $e) {
+                report($e);
                 continue;
             }
         }
