@@ -36,7 +36,7 @@ class TradeDetailPage extends Component
     public function mount(Trade $trade): void
     {
         $this->authorize('view', $trade);
-        $this->trade = $trade->load(['account', 'note.strategy', 'tags', 'attachments']);
+        $this->trade = $trade->load(['account', 'note.strategy', 'tags', 'attachments:id,trade_id,path,caption']);
     }
 
     public function openOverrideModal(): void
@@ -107,7 +107,7 @@ class TradeDetailPage extends Component
             $this->trade->fresh()->only(['entry_price', 'exit_price', 'tp', 'sl', 'lot', 'pnl_net', 'status', 'close_time'])
         );
 
-        $this->trade = $this->trade->fresh(['account', 'note.strategy', 'tags', 'attachments']);
+        $this->trade = $this->trade->fresh(['account', 'note.strategy', 'tags', 'attachments:id,trade_id,path,caption']);
         $this->showOverrideModal = false;
         $this->dispatch('notify', type: 'success', text: 'Override terkontrol diterapkan dan dicatat dalam Audit Log.');
     }
